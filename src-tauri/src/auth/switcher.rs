@@ -123,7 +123,7 @@ pub fn import_from_auth_json_contents(
             claims.account_id.or(tokens.account_id),
         ))
     } else {
-        anyhow::bail!("auth.json contains neither API key nor tokens");
+        anyhow::bail!("В auth.json нет ни API-ключа, ни токенов");
     }
 }
 

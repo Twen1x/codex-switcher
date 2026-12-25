@@ -184,7 +184,7 @@ fn add_account_to_store(
 ) -> Result<StoredAccount> {
     // Check for duplicate names
     if store.accounts.iter().any(|a| a.name == account.name) {
-        anyhow::bail!("An account with name '{}' already exists", account.name);
+        anyhow::bail!("Аккаунт с именем '{}' уже существует", account.name);
     }
 
     let account_clone = account.clone();
@@ -200,7 +200,7 @@ pub fn remove_account(account_id: &str) -> Result<()> {
     store.accounts.retain(|a| a.id != account_id);
 
     if store.accounts.len() == initial_len {
-        anyhow::bail!("Account not found: {account_id}");
+        anyhow::bail!("Аккаунт не найден: {account_id}");
     }
 
     // If we removed the active account, clear it or set to first available
@@ -218,7 +218,7 @@ pub fn set_active_account(account_id: &str) -> Result<()> {
 
     // Verify the account exists
     if !store.accounts.iter().any(|a| a.id == account_id) {
-        anyhow::bail!("Account not found: {account_id}");
+        anyhow::bail!("Аккаунт не найден: {account_id}");
     }
 
     store.active_account_id = Some(account_id.to_string());
@@ -271,7 +271,7 @@ pub fn update_account_metadata(
             .iter()
             .any(|a| a.id != account_id && a.name == *new_name)
         {
-            anyhow::bail!("An account with name '{new_name}' already exists");
+            anyhow::bail!("Аккаунт с именем '{new_name}' уже существует");
         }
     }
 
@@ -354,7 +354,7 @@ pub fn update_account_chatgpt_tokens(
             }
         }
         AuthData::ApiKey { .. } => {
-            anyhow::bail!("Cannot update OAuth tokens for an API key account");
+            anyhow::bail!("Нельзя обновить токены OAuth у аккаунта с API-ключом");
         }
     }
 

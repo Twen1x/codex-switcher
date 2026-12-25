@@ -27,6 +27,7 @@ export interface UsageInfo {
   has_credits: boolean | null;
   unlimited_credits: boolean | null;
   credits_balance: string | null;
+  fetched_at: number | null;
   error: string | null;
 }
 

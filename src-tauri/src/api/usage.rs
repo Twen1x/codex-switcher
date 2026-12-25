@@ -79,6 +79,7 @@ pub async fn get_account_usage(account: &StoredAccount) -> Result<UsageInfo> {
             has_credits: None,
             unlimited_credits: None,
             credits_balance: None,
+            fetched_at: None,
             error: Some("Usage info not available for API key accounts".to_string()),
         }),
         AuthData::ChatGPT { .. } => get_usage_with_chatgpt_auth(account).await,
@@ -175,7 +176,7 @@ async fn parse_usage_response(
     if !status.is_success() {
         return Ok(UsageInfo::error(
             account_id.to_string(),
-            format!("API error: {status}"),
+            format!("Ошибка API: {status}"),
         ));
     }
 
@@ -185,7 +186,7 @@ async fn parse_usage_response(
         .context("Failed to read response body")?;
 
     let payload: RateLimitStatusPayload =
-        serde_json::from_str(&body_text).context("Failed to parse usage response")?;
+        serde_json::from_str(&body_text).context("Не удалось разобрать ответ об использовании")?;
 
     let usage = convert_payload_to_usage_info(account_id, payload);
     println!("[Usage] Refreshed account: {account_name}");
@@ -216,7 +217,7 @@ async fn warmup_with_chatgpt_auth(account: &StoredAccount) -> Result<()> {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
         println!("[Warmup] ChatGPT warm-up error response: {body}");
-        anyhow::bail!("ChatGPT warm-up failed with status {status}");
+        anyhow::bail!("Прогрев ChatGPT не удался, код {status}");
     }
 
     let body = response.text().await.unwrap_or_default();
@@ -241,7 +242,7 @@ async fn warmup_with_api_key(api_key: &str) -> Result<()> {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
         println!("[Warmup] API key warm-up error response: {body}");
-        anyhow::bail!("API key warm-up failed with status {status}");
+        anyhow::bail!("Прогрев по API-ключу не удался, код {status}");
     }
 
     let body = response.text().await.unwrap_or_default();
@@ -342,7 +343,7 @@ fn extract_chatgpt_auth(account: &StoredAccount) -> Result<(&str, Option<&str>)>
             account_id,
             ..
         } => Ok((access_token.as_str(), account_id.as_deref())),
-        AuthData::ApiKey { .. } => anyhow::bail!("Account is not using ChatGPT OAuth"),
+        AuthData::ApiKey { .. } => anyhow::bail!("Аккаунт не использует вход ChatGPT OAuth"),
     }
 }
 
@@ -499,6 +500,7 @@ fn convert_payload_to_usage_info(account_id: &str, payload: RateLimitStatusPaylo
         has_credits: credits.as_ref().map(|c| c.has_credits),
         unlimited_credits: credits.as_ref().map(|c| c.unlimited),
         credits_balance: credits.and_then(|c| c.balance),
+        fetched_at: None,
         error: None,
     }
 }
@@ -543,10 +545,10 @@ pub async fn refresh_all_usage(accounts: &[StoredAccount]) -> Vec<UsageInfo> {
     let results: Vec<UsageInfo> = stream::iter(accounts.iter().cloned())
         .map(|account| async move {
             match get_account_usage(&account).await {
-                Ok(info) => info,
+                Ok(info) => crate::usage_cache::settle_usage(&account.id, info),
                 Err(e) => {
                     println!("[Usage] Error for {}: {}", account.name, e);
-                    UsageInfo::error(account.id.clone(), e.to_string())
+                    crate::usage_cache::with_cached_fallback(&account.id, e.to_string())
                 }
             }
         })

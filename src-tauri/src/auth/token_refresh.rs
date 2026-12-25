@@ -101,7 +101,7 @@ async fn refresh_chatgpt_tokens_locked(account: &StoredAccount) -> Result<Stored
     };
 
     if current_refresh_token.is_empty() {
-        anyhow::bail!("Missing refresh token for account {}", current.name);
+        anyhow::bail!("Нет refresh token для аккаунта {}", current.name);
     }
 
     let refreshed = refresh_tokens_with_refresh_token(&current_refresh_token).await?;
@@ -183,7 +183,7 @@ pub async fn create_chatgpt_account_from_refresh_token(
     refresh_token: String,
 ) -> Result<StoredAccount> {
     if refresh_token.trim().is_empty() {
-        anyhow::bail!("Missing refresh token for account {account_name}");
+        anyhow::bail!("Нет refresh token для аккаунта {account_name}");
     }
 
     let refreshed = refresh_tokens_with_refresh_token(&refresh_token).await?;
@@ -243,7 +243,7 @@ fn resolve_refreshed_id_token(
 ) -> Result<String> {
     match refreshed_id_token {
         Some(id_token) if id_token_needs_refresh_at(&id_token, now) => {
-            anyhow::bail!("Token refresh returned an invalid or expired id_token")
+            anyhow::bail!("Обновление токена вернуло недействительный или просроченный id_token")
         }
         Some(id_token) => Ok(id_token),
         // OAuth can return a new access token without replacing the ID token.
@@ -329,13 +329,13 @@ async fn refresh_tokens_with_refresh_token(refresh_token: &str) -> Result<Refres
     if !response.status().is_success() {
         let status = response.status();
         let body = response.text().await.unwrap_or_default();
-        anyhow::bail!("Token refresh failed: {status} - {body}");
+        anyhow::bail!("Не удалось обновить токен: {status} - {body}");
     }
 
     response
         .json::<RefreshTokenResponse>()
         .await
-        .context("Failed to parse token refresh response")
+        .context("Не удалось разобрать ответ обновления токена")
 }
 
 #[cfg(test)]

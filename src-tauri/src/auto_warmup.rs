@@ -474,7 +474,7 @@ mod scheduler {
                         back_off(
                             &account.id,
                             &account.name,
-                            &format!("Usage check failed: {error}"),
+                            &format!("Проверка использования не удалась: {error}"),
                         );
                         continue;
                     }
@@ -484,7 +484,7 @@ mod scheduler {
                 back_off(
                     &account.id,
                     &account.name,
-                    &format!("Usage check failed: {error}"),
+                    &format!("Проверка использования не удалась: {error}"),
                 );
                 continue;
             }
@@ -528,7 +528,7 @@ mod scheduler {
                 Some(error) => back_off(
                     &account.id,
                     &account.name,
-                    &format!("Warm-up failed: {error}"),
+                    &format!("Прогрев не удался: {error}"),
                 ),
             }
             let _ = app.emit(
@@ -565,6 +565,7 @@ mod tests {
             has_credits: None,
             unlimited_credits: None,
             credits_balance: None,
+            fetched_at: None,
             error: None,
         }
     }

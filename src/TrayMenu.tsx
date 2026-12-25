@@ -17,16 +17,16 @@ const TRAY_REFRESH_EVENT = "tray-refresh";
 const ACCOUNTS_CHANGED_EVENT = "accounts-changed";
 const SWITCH_ACCOUNT_BLOCKED_EVENT = "switch-account-blocked";
 // Mirrors the backend guard message in process.rs (ensure_codex_not_running).
-const CODEX_RUNNING_PREFIX = "Cannot switch accounts while";
+const CODEX_RUNNING_PREFIX = "Нельзя переключить аккаунт, пока";
 
 function formatError(err: unknown): string {
-  if (!err) return "Unknown error";
+  if (!err) return "Неизвестная ошибка";
   if (err instanceof Error && err.message) return err.message;
   if (typeof err === "string") return err;
   try {
     return JSON.stringify(err);
   } catch {
-    return "Unknown error";
+    return "Неизвестная ошибка";
   }
 }
 
@@ -61,13 +61,13 @@ function formatResetAt(resetAt: number | null | undefined): string | null {
   if (!resetAt) return null;
 
   const diff = resetAt - Math.floor(Date.now() / 1000);
-  if (diff <= 0) return "now";
-  if (diff < 60) return `${diff}s`;
-  if (diff < 3600) return `${Math.floor(diff / 60)}m`;
+  if (diff <= 0) return "сейчас";
+  if (diff < 60) return `${diff} с`;
+  if (diff < 3600) return `${Math.floor(diff / 60)} мин`;
   if (diff < 86_400) {
-    return `${Math.floor(diff / 3600)}h ${Math.floor((diff % 3600) / 60)}m`;
+    return `${Math.floor(diff / 3600)} ч ${Math.floor((diff % 3600) / 60)} мин`;
   }
-  return `${Math.floor(diff / 86_400)}d ${Math.floor((diff % 86_400) / 3600)}h`;
+  return `${Math.floor(diff / 86_400)} д ${Math.floor((diff % 86_400) / 3600)} ч`;
 }
 
 function formatExactResetTime(
@@ -80,14 +80,10 @@ function formatExactResetTime(
   const diff = resetAt - Math.floor(Date.now() / 1000);
 
   if (isWeekly && diff > 86_400) {
-    return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(date);
+    return new Intl.DateTimeFormat("ru-RU", { month: "short", day: "numeric" }).format(date);
   }
 
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  const period = date.getHours() >= 12 ? "PM" : "AM";
-  const hour12 = date.getHours() % 12 || 12;
-
-  return `${hour12}:${minutes} ${period}`;
+  return new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 function formatTokens(tokens: number | null | undefined): string {
@@ -145,23 +141,33 @@ function TrayMenu() {
           });
           setUsageById((prev) => ({ ...prev, [account.id]: usage }));
         } catch (err) {
-          setUsageById((prev) => ({
-            ...prev,
-            [account.id]: {
-              account_id: account.id,
-              plan_type: account.plan_type,
-              primary_used_percent: null,
-              primary_window_minutes: null,
-              primary_resets_at: null,
-              secondary_used_percent: null,
-              secondary_window_minutes: null,
-              secondary_resets_at: null,
-              has_credits: null,
-              unlimited_credits: null,
-              credits_balance: null,
-              error: formatError(err),
-            },
-          }));
+          const message = formatError(err);
+          setUsageById((prev) => {
+            const previous = prev[account.id];
+            const keepSaved =
+              previous &&
+              (previous.primary_used_percent != null || previous.secondary_used_percent != null);
+            return {
+              ...prev,
+              [account.id]: keepSaved
+                ? { ...previous, error: message }
+                : {
+                    account_id: account.id,
+                    plan_type: account.plan_type,
+                    primary_used_percent: null,
+                    primary_window_minutes: null,
+                    primary_resets_at: null,
+                    secondary_used_percent: null,
+                    secondary_window_minutes: null,
+                    secondary_resets_at: null,
+                    has_credits: null,
+                    unlimited_credits: null,
+                    credits_balance: null,
+                    fetched_at: null,
+                    error: message,
+                  },
+            };
+          });
         }
       })
     );
@@ -182,7 +188,7 @@ function TrayMenu() {
         [active.id]: {
           account_id: active.id,
           available: false,
-          source: "Codex usage stats via ChatGPT backend",
+          source: "Статистика Codex через сервер ChatGPT",
           generated_at: null,
           stats_as_of: null,
           summary: {
@@ -369,8 +375,8 @@ function TrayMenu() {
           disabled={accounts.length === 0}
           title={
             autoWarmupAllEnabled
-              ? "Disable auto warm-up for all accounts"
-              : "Enable auto warm-up for all accounts"
+              ? "Выключить автопрогрев для всех аккаунтов"
+              : "Включить автопрогрев для всех аккаунтов"
           }
           className={`ml-auto rounded-md px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
             autoWarmupAllEnabled
@@ -378,12 +384,12 @@ function TrayMenu() {
               : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
           }`}
         >
-          Auto: {autoWarmupAllEnabled ? "on" : "off"}
+          Авто: {autoWarmupAllEnabled ? "вкл" : "выкл"}
         </button>
         <button
           onClick={() => void handleRefresh()}
           disabled={refreshing}
-          title="Refresh usage"
+          title="Обновить использование"
           className="flex h-6 w-6 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
         >
           <span className={`text-base leading-none ${refreshing ? "inline-block animate-spin" : ""}`}>
@@ -395,11 +401,11 @@ function TrayMenu() {
       <div className="flex-1 overflow-y-auto p-1.5">
         {loading ? (
           <div className="px-2 py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-            Loading...
+            Загрузка...
           </div>
         ) : accounts.length === 0 ? (
           <div className="px-2 py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-            No accounts configured
+            Аккаунты не настроены
           </div>
         ) : (
           accounts.map((account) => {
@@ -407,15 +413,15 @@ function TrayMenu() {
             const usage = usageById[account.id];
             const stats = statsById[account.id];
             const windows =
-              usage && !usage.error
+              usage && (usage.primary_used_percent != null || usage.secondary_used_percent != null)
                 ? ([
                     {
-                      label: "Session",
+                      label: "Сессия",
                       used: usage.primary_used_percent,
                       resetAt: usage.primary_resets_at,
                     },
                     {
-                      label: "Weekly",
+                      label: "Неделя",
                       used: usage.secondary_used_percent,
                       resetAt: usage.secondary_resets_at,
                     },
@@ -469,7 +475,7 @@ function TrayMenu() {
                         const remaining = Math.max(0, 100 - w.used);
                         const tone = remainingTone(remaining);
                         const reset = formatResetAt(w.resetAt);
-                        const exactReset = formatExactResetTime(w.resetAt, w.label === "Weekly");
+                        const exactReset = formatExactResetTime(w.resetAt, w.label === "Неделя");
                         return (
                           <span key={w.label} className="block">
                             <span className="flex items-center gap-1">
@@ -488,11 +494,11 @@ function TrayMenu() {
                             </span>
                             <span className="mt-0.5 flex justify-between text-[11px] text-gray-500 dark:text-gray-400">
                               <span className={tone.text}>
-                                {remaining.toFixed(0)}% left
+                                {remaining.toFixed(0)}% осталось
                               </span>
                               {reset && (
                                 <span className="shrink-0 whitespace-nowrap">
-                                  {reset === "now" ? "Resets now" : `Resets in ${reset}`}
+                                  {reset === "сейчас" ? "Сброс сейчас" : `Сброс через ${reset}`}
                                   {exactReset && ` • ${exactReset}`}
                                 </span>
                               )}
@@ -503,11 +509,16 @@ function TrayMenu() {
                     </span>
                   ) : usage?.error ? (
                     <span className="block truncate text-xs text-red-500 dark:text-red-400">
-                      Usage unavailable
+                      Использование недоступно
                     </span>
                   ) : account.email ? (
                     <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
                       {account.email}
+                    </span>
+                  ) : null}
+                  {windows.length > 0 && usage?.error ? (
+                    <span className="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">
+                      Сохранённые лимиты
                     </span>
                   ) : null}
                   {account.is_active && stats?.available && (
@@ -516,13 +527,13 @@ function TrayMenu() {
                         <span className="block font-medium text-gray-900 dark:text-gray-100">
                           {formatTokens(sumDailyTokens(stats, 1))}
                         </span>
-                        <span>today</span>
+                        <span>сегодня</span>
                       </span>
                       <span className="rounded-md bg-white px-2 py-1 text-[11px] text-gray-600 shadow-sm dark:bg-gray-950 dark:text-gray-300">
                         <span className="block font-medium text-gray-900 dark:text-gray-100">
                           {formatTokens(sumDailyTokens(stats, 7))}
                         </span>
-                        <span>last 7 days</span>
+                        <span>за 7 дней</span>
                       </span>
                     </span>
                   )}
@@ -555,7 +566,7 @@ function TrayMenu() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             }`}
           >
-            Show
+            Показать
           </button>
           <button
             onClick={() => void handleDockDisplayMode("menu_bar_only")}
@@ -565,7 +576,7 @@ function TrayMenu() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             }`}
           >
-            Menu Bar
+            Строка меню
           </button>
         </div>
       )}
@@ -575,13 +586,13 @@ function TrayMenu() {
           onClick={() => void invokeBackend("open_main_window")}
           className="flex-1 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
         >
-          Open Codex Switcher
+          Открыть Codex Switcher
         </button>
         <button
           onClick={() => void invokeBackend("quit_app")}
           className="rounded-lg px-2 py-1.5 text-sm text-gray-500 transition-colors hover:bg-gray-100 hover:text-red-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-red-400"
         >
-          Quit
+          Выход
         </button>
       </div>
     </div>

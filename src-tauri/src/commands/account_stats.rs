@@ -191,10 +191,10 @@ pub async fn get_account_reset_credits(account_id: String) -> Result<AccountRese
         .accounts
         .iter()
         .find(|account| account.id == account_id)
-        .ok_or_else(|| format!("Account not found: {account_id}"))?;
+        .ok_or_else(|| format!("Аккаунт не найден: {account_id}"))?;
 
     if account.auth_mode != AuthMode::ChatGPT {
-        return Err("Reset credits are available for ChatGPT accounts only.".into());
+        return Err("Сбросы лимита доступны только для аккаунтов ChatGPT.".into());
     }
 
     let fresh = ensure_chatgpt_tokens_fresh(account)
@@ -210,7 +210,7 @@ pub async fn get_account_usage_stats(account_id: String) -> Result<AccountUsageS
         .accounts
         .iter()
         .find(|account| account.id == account_id)
-        .ok_or_else(|| format!("Account not found: {account_id}"))?;
+        .ok_or_else(|| format!("Аккаунт не найден: {account_id}"))?;
 
     if account.auth_mode != AuthMode::ChatGPT {
         return Ok(unavailable_stats(
@@ -312,7 +312,7 @@ fn map_profile_usage(account_id: &str, payload: ProfileUsageResponse) -> Account
     AccountUsageStats {
         account_id: account_id.to_string(),
         available,
-        source: "Codex usage stats via ChatGPT backend".to_string(),
+        source: "Статистика Codex через сервер ChatGPT".to_string(),
         generated_at: payload.metadata.generated_at,
         stats_as_of: payload.metadata.stats_as_of,
         summary: AccountUsageSummary {
@@ -411,7 +411,7 @@ fn unavailable_stats(account_id: String, message: &str) -> AccountUsageStats {
     AccountUsageStats {
         account_id,
         available: false,
-        source: "Codex usage stats via ChatGPT backend".to_string(),
+        source: "Статистика Codex через сервер ChatGPT".to_string(),
         generated_at: None,
         stats_as_of: None,
         summary: AccountUsageSummary::default(),
@@ -468,7 +468,7 @@ fn extract_chatgpt_auth(account: &StoredAccount) -> anyhow::Result<(&str, Option
             account_id,
             ..
         } => Ok((access_token.as_str(), account_id.as_deref())),
-        AuthData::ApiKey { .. } => anyhow::bail!("Account is not using ChatGPT OAuth"),
+        AuthData::ApiKey { .. } => anyhow::bail!("Аккаунт не использует вход ChatGPT OAuth"),
     }
 }
 

@@ -57,7 +57,7 @@ export async function finishSessionRecovery(options: {
       onStateChange({ status: "complete", report });
     } catch (err) {
       acceptingProgress = false;
-      onStateChange({ status: "error", message: `Account switched, but auto-resume failed: ${formatError(err)}` });
+      onStateChange({ status: "error", message: `Аккаунт переключён, но автопродолжение не удалось: ${formatError(err)}` });
     }
   } else if (preparedCount > 0) {
     await invoke("cancel_codex_session_recovery").catch(() => undefined);

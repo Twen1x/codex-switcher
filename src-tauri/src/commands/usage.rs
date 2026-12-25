@@ -35,9 +35,21 @@ pub(crate) fn apply_cached_account_metadata(account: &mut AccountInfo) {
 pub async fn fetch_usage(account_id: &str) -> Result<UsageInfo, String> {
     let account = get_account(account_id)
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("Account not found: {account_id}"))?;
+        .ok_or_else(|| format!("Аккаунт не найден: {account_id}"))?;
 
-    get_account_usage(&account).await.map_err(|e| e.to_string())
+    match get_account_usage(&account).await {
+        Ok(usage) => Ok(crate::usage_cache::settle_usage(account_id, usage)),
+        Err(error) => Ok(crate::usage_cache::with_cached_fallback(
+            account_id,
+            error.to_string(),
+        )),
+    }
+}
+
+/// Last saved usage snapshots for accounts whose fresh check has not finished yet.
+#[tauri::command]
+pub fn list_cached_usage() -> Result<Vec<UsageInfo>, String> {
+    Ok(crate::usage_cache::list_cached_usage())
 }
 
 /// Get usage info for a specific account
@@ -61,7 +73,7 @@ pub async fn get_usage(app: tauri::AppHandle, account_id: String) -> Result<Usag
 pub async fn refresh_account_metadata(account_id: String) -> Result<AccountInfo, String> {
     let account = get_account(&account_id)
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("Account not found: {account_id}"))?;
+        .ok_or_else(|| format!("Аккаунт не найден: {account_id}"))?;
 
     let (updated, live_metadata) = match &account.auth_data {
         AuthData::ApiKey { .. } => (account, None),
@@ -115,7 +127,7 @@ pub async fn refresh_all_accounts_usage() -> Result<Vec<UsageInfo>, String> {
 pub async fn warmup_account(account_id: String) -> Result<(), String> {
     let account = get_account(&account_id)
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("Account not found: {account_id}"))?;
+        .ok_or_else(|| format!("Аккаунт не найден: {account_id}"))?;
 
     send_warmup(&account).await.map_err(|e| e.to_string())?;
     record_manual_warmup(&account_id);

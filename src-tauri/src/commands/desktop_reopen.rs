@@ -32,7 +32,7 @@ pub(super) fn ensure_all_roots_supported(
     if pids.iter().all(|pid| supported.contains(pid)) {
         Ok(())
     } else {
-        Err("Running Codex processes include sessions that cannot be reopened automatically".into())
+        Err("Среди запущенных процессов Codex есть сессии, которые нельзя открыть автоматически".into())
     }
 }
 
@@ -281,7 +281,7 @@ fn take_targets(
         ticket.token == token && ticket.created_at.elapsed() < Duration::from_secs(120)
     });
     if !valid {
-        return Err("The desktop reopen request expired or is no longer available".into());
+        return Err("Запрос на повторное открытие приложения истёк или больше недоступен".into());
     }
     Ok(pending.take().expect("validated ticket").targets)
 }
@@ -300,7 +300,7 @@ pub async fn reopen_closed_codex_desktop(token: String) -> Result<(), String> {
         let expected = targets.clone();
         for target in &targets {
             if !launch_desktop(target) {
-                return Err("Could not launch Codex desktop. The account change was not undone. Open Codex manually.".into());
+                return Err("Не удалось запустить приложение Codex. Смена аккаунта не отменена. Откройте Codex вручную.".into());
             }
         }
         let confirmed = wait_for_desktops(
@@ -312,7 +312,7 @@ pub async fn reopen_closed_codex_desktop(token: String) -> Result<(), String> {
             },
         );
         if !confirmed {
-            return Err("Codex desktop did not appear within 20 seconds. The account change was not undone. Check the app or open it manually.".into());
+            return Err("Приложение Codex не появилось за 20 секунд. Смена аккаунта не отменена. Проверьте приложение или откройте его вручную.".into());
         }
         Ok(())
     })

@@ -16,7 +16,7 @@ export function useQuotaAutoSwitch(options: {
   const cancelRequested = useRef(false);
   const nextAttempt = useRef(0);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Monitoring quota while Codex Switcher is running.");
+  const [status, setStatus] = useState("Лимит отслеживается, пока запущен Codex Switcher.");
 
   // Synchronous: a manual choice must win before React re-renders `blocked`.
   const cancelCheck = () => {
@@ -31,7 +31,7 @@ export function useQuotaAutoSwitch(options: {
       if (disposed || !latest.current.enabled || inFlight.current || latest.current.blocked() || Date.now() < nextAttempt.current) return;
       inFlight.current = true;
       cancelRequested.current = false;
-      setStatus("Checking account quota…");
+      setStatus("Проверка лимита аккаунта…");
       try {
         const result = await checkQuotaAutoSwitch({
           invoke: async <T,>(command: string, args?: Record<string, unknown>) => {
@@ -40,7 +40,7 @@ export function useQuotaAutoSwitch(options: {
             try {
               return await Promise.race([
                 invokeBackend<T>(command, args),
-                new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Quota check timed out")), 15_000); }),
+                new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Истекло время проверки лимита")), 15_000); }),
               ]);
             } finally { if (timer) clearTimeout(timer); }
           },
@@ -48,14 +48,14 @@ export function useQuotaAutoSwitch(options: {
           switchAccount: async (...args) => {
             switching.current = true;
             setBusy(true);
-            setStatus("Quota exhausted. Switching accounts…");
+            setStatus("Лимит исчерпан. Переключение аккаунта…");
             await latest.current.switchAccount(...args);
           },
         });
         setStatus(result.message);
         if (result.switched) nextAttempt.current = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
       } catch (error) {
-        setStatus(`Auto-switch paused: ${String(error)}. Retrying in five minutes.`);
+        setStatus(`Автопереключение приостановлено: ${String(error)}. Повтор через пять минут.`);
         nextAttempt.current = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
       } finally {
         inFlight.current = false;

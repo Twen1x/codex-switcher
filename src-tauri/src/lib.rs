@@ -9,6 +9,7 @@ pub mod commands;
 #[cfg(desktop)]
 pub mod tray;
 pub mod types;
+pub mod usage_cache;
 pub mod web;
 
 use commands::{
@@ -77,6 +78,8 @@ pub fn run() {
             commands::switch_account_if_current,
             commands::get_live_active_account_info,
             delete_account,
+            commands::list_codex_chats,
+            commands::transfer_codex_chat,
             rename_account,
             export_accounts_slim_text,
             import_accounts_slim_text,
@@ -91,6 +94,7 @@ pub fn run() {
             cancel_login,
             // Usage
             get_usage,
+            commands::list_cached_usage,
             get_account_usage_stats,
             get_account_reset_credits,
             refresh_account_metadata,

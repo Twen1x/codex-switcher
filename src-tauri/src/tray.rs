@@ -13,7 +13,7 @@ use tauri::{
 };
 
 use crate::{
-    api::usage::get_account_usage,
+    commands::fetch_usage,
     auth::{get_account, get_accounts_file, load_accounts, load_app_settings},
     commands::{
         is_codex_running_switch_block, restore_main_window, switch_account_by_id,
@@ -320,7 +320,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, store: &AccountsStore) -> tauri::R
 
     if store.accounts.is_empty() {
         menu.append(
-            &MenuItemBuilder::with_id("empty", "No accounts configured")
+            &MenuItemBuilder::with_id("empty", "Аккаунты не настроены")
                 .enabled(false)
                 .build(app)?,
         )?;
@@ -340,8 +340,8 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, store: &AccountsStore) -> tauri::R
     append_dock_settings_menu(app, &menu)?;
     #[cfg(target_os = "macos")]
     menu.append(&PredefinedMenuItem::separator(app)?)?;
-    menu.append(&MenuItemBuilder::with_id(OPEN_ITEM_ID, "Open Codex Switcher").build(app)?)?;
-    menu.append(&MenuItemBuilder::with_id(QUIT_ITEM_ID, "Quit").build(app)?)?;
+    menu.append(&MenuItemBuilder::with_id(OPEN_ITEM_ID, "Открыть Codex Switcher").build(app)?)?;
+    menu.append(&MenuItemBuilder::with_id(QUIT_ITEM_ID, "Выход").build(app)?)?;
     Ok(menu)
 }
 
@@ -513,7 +513,7 @@ fn active_session_title(active_account_id: Option<&str>) -> Option<String> {
     let usage = cache.get(active_account_id)?;
     session_remaining_title(
         usage.primary_used_percent.or(usage.secondary_used_percent),
-        usage.error.is_some(),
+        usage.error.is_some() && !usage.has_limits(),
     )
 }
 
@@ -536,7 +536,7 @@ fn active_usage_title(active_account_id: Option<&str>) -> String {
         .and_then(|cache| cache.get(active_account_id).cloned());
 
     match usage {
-        Some(usage) if usage.error.is_none() => {
+        Some(usage) if usage.error.is_none() || usage.has_limits() => {
             usage_title(
                 usage.primary_used_percent,
                 usage.primary_window_minutes,
@@ -579,9 +579,9 @@ fn window_duration_label(window_minutes: Option<i64>) -> Option<String> {
         return None;
     }
     if minutes < 24 * 60 {
-        Some(format!("{}h", (minutes + 59) / 60))
+        Some(format!("{}ч", (minutes + 59) / 60))
     } else {
-        Some(format!("{}d", (minutes + 24 * 60 - 1) / (24 * 60)))
+        Some(format!("{}д", (minutes + 24 * 60 - 1) / (24 * 60)))
     }
 }
 
@@ -610,7 +610,7 @@ fn usage_suffix(account_id: &str) -> String {
     let Some(usage) = cache.get(account_id) else {
         return String::new();
     };
-    if usage.error.is_some() {
+    if usage.error.is_some() && !usage.has_limits() {
         return String::new();
     }
 
@@ -686,7 +686,7 @@ fn poll_active_account_usage<R: Runtime>(app: AppHandle<R>) {
             .and_then(|id| get_account(&id).ok().flatten());
 
         if let Some(account) = account {
-            match tauri::async_runtime::block_on(get_account_usage(&account)) {
+            match tauri::async_runtime::block_on(fetch_usage(&account.id)) {
                 // Keep the last known title on transient fetch errors.
                 Ok(usage) => ingest_usage(&app, vec![usage]),
                 Err(error) => eprintln!("Failed to poll usage for tray title: {error}"),

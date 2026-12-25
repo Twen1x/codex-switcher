@@ -14,7 +14,8 @@ use crate::commands::{
     complete_login_queued, delete_account, export_accounts_full_encrypted_bytes,
     export_accounts_slim_text, fetch_usage, get_account_usage_stats, get_active_account_info,
     get_masked_account_ids, import_accounts_full_encrypted_bytes, import_accounts_slim_text,
-    kill_codex_processes, list_accounts, refresh_account_metadata, refresh_all_accounts_usage,
+    kill_codex_processes, list_accounts, list_codex_chats, refresh_account_metadata,
+    refresh_all_accounts_usage,
     rename_account, set_masked_account_ids, start_login, switch_account, warmup_account,
     warmup_all_accounts,
 };
@@ -24,6 +25,15 @@ use crate::commands::{
 struct AccountIdArgs {
     #[serde(alias = "account_id")]
     account_id: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChatTransferArgs {
+    #[serde(alias = "thread_id")]
+    thread_id: String,
+    #[serde(alias = "target_account_id")]
+    target_account_id: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -157,6 +167,14 @@ fn handle_request(mut request: Request, runtime: &Runtime, dist_dir: &Path) -> a
 async fn invoke_web_command(command: &str, payload: Value) -> Result<Value, String> {
     match command {
         "list_accounts" => to_json(list_accounts().await?),
+        "list_codex_chats" => to_json(list_codex_chats()?),
+        "transfer_codex_chat" => {
+            let args: ChatTransferArgs = parse_args(payload)?;
+            to_json(crate::commands::transfer_codex_chat(
+                args.thread_id,
+                args.target_account_id,
+            )?)
+        }
         "get_active_account_info" => to_json(get_active_account_info().await?),
         "add_account_from_file" => {
             let args: FileImportArgs = parse_args(payload)?;
@@ -170,6 +188,7 @@ async fn invoke_web_command(command: &str, payload: Value) -> Result<Value, Stri
             let args: AccountIdArgs = parse_args(payload)?;
             to_json(fetch_usage(&args.account_id).await?)
         }
+        "list_cached_usage" => to_json(crate::usage_cache::list_cached_usage()),
         "get_account_usage_stats" => {
             let args: AccountIdArgs = parse_args(payload)?;
             to_json(get_account_usage_stats(args.account_id).await?)

@@ -68,7 +68,7 @@ struct UnixProcessSnapshot {
     uid_by_pid: HashMap<u32, u32>,
 }
 
-const CODEX_RUNNING_SWITCH_BLOCKED_PREFIX: &str = "Cannot switch accounts while ";
+const CODEX_RUNNING_SWITCH_BLOCKED_PREFIX: &str = "Нельзя переключить аккаунт, пока ";
 
 /// Check for running Codex processes
 #[tauri::command]
@@ -92,9 +92,8 @@ pub(crate) fn ensure_codex_not_running() -> Result<(), String> {
     }
 
     Err(format!(
-        "{CODEX_RUNNING_SWITCH_BLOCKED_PREFIX}{} Codex process{} running",
-        pids.len(),
-        if pids.len() == 1 { " is" } else { "es are" }
+        "{CODEX_RUNNING_SWITCH_BLOCKED_PREFIX}запущен Codex (процессов: {})",
+        pids.len()
     ))
 }
 
@@ -124,7 +123,7 @@ pub(super) fn ensure_no_codex_sessions() -> Result<(), String> {
     if find_codex_sessions()?.is_empty() {
         Ok(())
     } else {
-        Err("A Codex session is still running; automatic switch cancelled".into())
+        Err("Сессия Codex всё ещё запущена; автопереключение отменено".into())
     }
 }
 
@@ -1467,7 +1466,7 @@ mod tests {
             false,
             true,
             || Ok(vec![101]),
-            |_| Err("desktop inspection failed".into()),
+            |_| Err("Не удалось проверить приложение Codex".into()),
             |_, _, _| panic!("capture failure must abort automatic close"),
         )
         .unwrap_err();
@@ -1565,7 +1564,7 @@ fn open_codex_app_blocking() -> Result<(), String> {
             return Ok(());
         }
 
-        return Err("Codex app is not installed or could not be opened".to_string());
+        return Err("Приложение Codex не установлено или его не удалось открыть".to_string());
     }
 
     #[cfg(windows)]
@@ -1586,11 +1585,11 @@ fn open_codex_app_blocking() -> Result<(), String> {
             }
         }
 
-        return Err("Codex app is not installed or could not be opened".to_string());
+        return Err("Приложение Codex не установлено или его не удалось открыть".to_string());
     }
 
     #[allow(unreachable_code)]
-    Err("Opening Codex app is only supported on macOS and Windows".to_string())
+    Err("Открытие приложения Codex поддерживается только на macOS и Windows".to_string())
 }
 
 fn command_succeeds(command: &mut Command) -> bool {

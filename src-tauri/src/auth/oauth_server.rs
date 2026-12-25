@@ -118,7 +118,7 @@ async fn exchange_code_for_tokens(
     if !resp.status().is_success() {
         let status = resp.status();
         let body = resp.text().await.unwrap_or_default();
-        anyhow::bail!("Token exchange failed: {status} - {body}");
+        anyhow::bail!("Не удалось обменять токен: {status} - {body}");
     }
 
     let tokens: TokenResponse = resp
@@ -219,11 +219,11 @@ async fn run_oauth_server(
 
     loop {
         if cancelled.load(Ordering::Relaxed) {
-            anyhow::bail!("OAuth login cancelled");
+            anyhow::bail!("Вход OAuth отменён");
         }
 
         if start.elapsed() > timeout {
-            anyhow::bail!("OAuth login timed out");
+            anyhow::bail!("Истекло время входа OAuth");
         }
 
         // Use recv_timeout to allow checking the timeout

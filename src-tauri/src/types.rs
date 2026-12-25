@@ -405,6 +405,9 @@ pub struct UsageInfo {
     pub unlimited_credits: Option<bool>,
     /// Credit balance string (e.g., "$10.50")
     pub credits_balance: Option<String>,
+    /// Unix seconds when this snapshot was saved
+    #[serde(default)]
+    pub fetched_at: Option<i64>,
     /// Error message if usage fetch failed
     pub error: Option<String>,
 }
@@ -423,8 +426,13 @@ impl UsageInfo {
             has_credits: None,
             unlimited_credits: None,
             credits_balance: None,
+            fetched_at: None,
             error: Some(error),
         }
+    }
+
+    pub fn has_limits(&self) -> bool {
+        self.primary_used_percent.is_some() || self.secondary_used_percent.is_some()
     }
 }
 

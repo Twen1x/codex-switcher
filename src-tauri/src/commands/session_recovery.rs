@@ -238,7 +238,7 @@ async fn open_desktop_thread(id: String) -> Result<(), String> {
         // so report it instead of starting the PowerShell fallback as a second launch.
         match tokio::task::spawn_blocking(move || shell_open(&target)).await {
             Ok(ShellOpen::Opened) => return Ok(()),
-            Ok(ShellOpen::TimedOut) => return Err("Opening the conversation timed out".into()),
+            Ok(ShellOpen::TimedOut) => return Err("Истекло время открытия диалога".into()),
             Ok(ShellOpen::Failed) | Err(_) => {}
         }
     }
@@ -264,10 +264,10 @@ async fn open_desktop_thread(id: String) -> Result<(), String> {
         command.kill_on_drop(true).output(),
     )
     .await
-    .map_err(|_| "Opening the conversation timed out".to_string())?
+    .map_err(|_| "Истекло время открытия диалога".to_string())?
     .map_err(|error| error.to_string())?;
     if !output.status.success() {
-        return Err("Could not open the conversation in Codex desktop".into());
+        return Err("Не удалось открыть диалог в приложении Codex".into());
     }
     Ok(())
 }
@@ -349,15 +349,15 @@ where
             }
             Ok(Err(error)) => {
                 let _ = fs::remove_file(&receipt);
-                return Err(format!("Could not run Codex CLI: {error}"));
+                return Err(format!("Не удалось запустить Codex CLI: {error}"));
             }
             // Keep only safe process diagnostics, not potentially sensitive CLI output.
             Ok(Ok(output)) => {
-                delivery.queue_error = Some(format!("Codex CLI exited with {}", output.status));
+                delivery.queue_error = Some(format!("Codex CLI завершился с кодом {}", output.status));
                 save_receipt(&receipt, &delivery)?;
             }
             Err(_) => {
-                delivery.queue_error = Some("Codex CLI timed out after 10 seconds".into());
+                delivery.queue_error = Some("Codex CLI не ответил за 10 секунд".into());
                 save_receipt(&receipt, &delivery)?;
             }
         }
@@ -373,9 +373,9 @@ where
         }
         if tokio::time::Instant::now() >= deadline {
             return Err(if delivery.queued {
-                "Continuation is queued, but its turn was not confirmed. Open this chat in Codex to inspect its queue; retrying will not submit another message".into()
+                "Продолжение поставлено в очередь, но его ход не подтверждён. Откройте этот чат в Codex и проверьте очередь; повтор не отправит ещё одно сообщение".into()
             } else {
-                format!("Queue delivery is unknown. {}. Open this chat and inspect its queue. If the recovery message is absent, remove {} before retrying; automatic resubmission is suppressed to avoid duplicates", delivery.queue_error.as_deref().unwrap_or("The previous attempt did not retain its CLI failure details"), receipt.display())
+                format!("Доставка в очередь неизвестна. {}. Откройте этот чат и проверьте очередь. Если сообщения восстановления нет, удалите {} перед повтором; автоматическая повторная отправка отключена, чтобы не создавать дубликаты", delivery.queue_error.as_deref().unwrap_or("Предыдущая попытка не сохранила подробности ошибки CLI"), receipt.display())
             });
         }
         tokio::time::sleep(std::time::Duration::from_millis(250)).await;
@@ -437,7 +437,7 @@ fn read_resume_result(
                         if payload["error"].is_null() && payload["type"] == "task_complete" {
                             Ok(())
                         } else {
-                            Err("The recovery turn started but failed or was stopped; check the conversation in Codex".into())
+                            Err("Ход восстановления начался, но завершился ошибкой или был остановлен; проверьте диалог в Codex".into())
                         },
                     ));
                 }
@@ -502,7 +502,7 @@ fn find_windows_recoverable_sessions_for(
                 .then_some(running),
             Err(error) => {
                 inventory_error.get_or_insert_with(|| {
-                    format!("Could not verify which Codex process owns a running chat: {error}")
+                    format!("Не удалось определить, какой процесс Codex владеет запущенным чатом: {error}")
                 });
                 None
             }

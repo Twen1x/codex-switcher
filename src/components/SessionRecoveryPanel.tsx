@@ -16,37 +16,37 @@ export function SessionRecoveryPanel({ state, onDismiss }: {
     try {
       await invokeBackend("open_codex_recovery_conversation", { sessionId });
     } catch (error) {
-      setOpenError(`Could not open conversation ${sessionId}: ${String(error)}`);
+      setOpenError(`Не удалось открыть диалог ${sessionId}: ${String(error)}`);
     } finally {
       setOpeningId(null);
     }
   };
 
   return (
-    <section aria-label="Conversation recovery" className="mb-6 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+    <section aria-label="Восстановление диалогов" className="mb-6 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
       <div className="flex items-start justify-between gap-4">
-        <h2 className="font-semibold">Conversation recovery</h2>
+        <h2 className="font-semibold">Восстановление диалогов</h2>
         {state.status !== "running" && (
-          <button onClick={onDismiss} className="text-sm text-gray-600 underline dark:text-gray-300">Dismiss recovery report</button>
+          <button onClick={onDismiss} className="text-sm text-gray-600 underline dark:text-gray-300">Скрыть отчёт о восстановлении</button>
         )}
       </div>
       <div role="status" aria-live="polite" className="mt-2 text-sm text-gray-700 dark:text-gray-200">
         {state.status === "running" && (
           <>
             <p>{state.progress.current_session_id
-              ? `Checking ${state.progress.completed + 1} of ${state.progress.total} conversations…`
-              : `${state.progress.completed} of ${state.progress.total} conversations checked…`}</p>
-            <progress aria-label="Recovery progress" value={state.progress.completed} max={Math.max(1, state.progress.total)} className="mt-2 h-2 w-full accent-orange-600" />
-            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Recovery checks run for up to two minutes. Queued messages may still start afterward.</p>
+              ? `Проверка ${state.progress.completed + 1} из ${state.progress.total} диалогов…`
+              : `Проверено ${state.progress.completed} из ${state.progress.total} диалогов…`}</p>
+            <progress aria-label="Ход восстановления" value={state.progress.completed} max={Math.max(1, state.progress.total)} className="mt-2 h-2 w-full accent-orange-600" />
+            <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Проверки восстановления длятся до двух минут. Сообщения в очереди могут запуститься позже.</p>
           </>
         )}
         {state.status === "error" && <p className="text-red-600 dark:text-red-300">{state.message}</p>}
         {report && (
           <>
             <p>{report.resumed.length + report.skipped.length + report.failed.length === 0
-              ? "No conversations needing recovery were found."
-              : `Started continuation for ${report.resumed.length} conversation${report.resumed.length === 1 ? "" : "s"}. ${report.skipped.length} no longer need recovery. ${report.failed.length} need attention.`}</p>
-            {report.timed_out && <p className="mt-2 text-amber-700 dark:text-amber-300">The two-minute recovery limit was reached. Any pending messages and their receipts were kept; opening a conversation may start its queued continuation.</p>}
+              ? "Диалогов, которым нужно восстановление, не найдено."
+              : `Запущено продолжение для диалогов: ${report.resumed.length}. Больше не требуют восстановления: ${report.skipped.length}. Требуют внимания: ${report.failed.length}.`}</p>
+            {report.timed_out && <p className="mt-2 text-amber-700 dark:text-amber-300">Достигнут двухминутный лимит восстановления. Ожидающие сообщения и их подтверждения сохранены; открытие диалога может запустить продолжение из очереди.</p>}
           </>
         )}
       </div>
@@ -57,7 +57,7 @@ export function SessionRecoveryPanel({ state, onDismiss }: {
               <p className="break-all font-mono text-xs">{failure.session_id}</p>
               <p className="mt-1 whitespace-pre-wrap break-words text-gray-600 dark:text-gray-300">{failure.reason}</p>
               <button onClick={() => void openConversation(failure.session_id)} disabled={openingId !== null} className="mt-2 rounded-md border border-gray-300 px-3 py-1.5 font-medium hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-700">
-                {openingId === failure.session_id ? "Opening…" : "Open conversation"}
+                {openingId === failure.session_id ? "Открытие…" : "Открыть диалог"}
               </button>
             </li>
           ))}

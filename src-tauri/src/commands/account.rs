@@ -203,14 +203,14 @@ async fn switch_account_checked(
     let mut store = load_accounts().map_err(|e| e.to_string())?;
     // Check under the same auth lock used by native tray switches.
     if expected_active_id.is_some() && store.active_account_id.as_deref() != expected_active_id {
-        return Err("The active account changed; automatic switch cancelled".into());
+        return Err("Активный аккаунт изменился; автопереключение отменено".into());
     }
 
     let target_index = store
         .accounts
         .iter()
         .position(|account| account.id == account_id)
-        .ok_or_else(|| format!("Account not found: {account_id}"))?;
+        .ok_or_else(|| format!("Аккаунт не найден: {account_id}"))?;
 
     // Healthy active account clicks (including native tray clicks) must stay a
     // no-op. Read auth before process checks: no write, process interruption,
@@ -227,7 +227,7 @@ async fn switch_account_checked(
             .is_some_and(|(source, live)| live_auth_matches_account(source, live));
         if !signed_in {
             return Err(
-                "Codex is signed in to a different account; automatic switch cancelled".into(),
+                "Codex вошёл в другой аккаунт; автопереключение отменено".into(),
             );
         }
         #[cfg(not(test))]
@@ -307,6 +307,7 @@ async fn switch_account_checked(
 #[tauri::command]
 pub async fn delete_account(account_id: String) -> Result<(), String> {
     remove_account(&account_id).map_err(|e| e.to_string())?;
+    crate::usage_cache::forget_usage(&account_id);
     Ok(())
 }
 
@@ -339,7 +340,7 @@ pub async fn import_accounts_slim_text(payload: String) -> Result<ImportAccounts
         .await
         .map_err(|e| {
             format!(
-                "{e:#}\nHint: Slim import needs network access to refresh ChatGPT tokens. You can use Full encrypted file import when offline."
+                "{e:#}\nПодсказка: для краткого импорта нужен доступ в сеть, чтобы обновить токены ChatGPT. Без сети можно использовать импорт полного зашифрованного файла."
             )
         })?;
     validate_imported_store(&imported).map_err(|e| format!("{e:#}"))?;
@@ -486,7 +487,7 @@ fn encode_slim_payload_from_store(store: &AccountsStore) -> anyhow::Result<Strin
 fn decode_slim_payload(payload: &str) -> anyhow::Result<SlimPayload> {
     let normalized: String = payload.chars().filter(|c| !c.is_whitespace()).collect();
     if normalized.is_empty() {
-        anyhow::bail!("Import string is empty");
+        anyhow::bail!("Строка импорта пуста");
     }
 
     let encoded = normalized
@@ -495,13 +496,13 @@ fn decode_slim_payload(payload: &str) -> anyhow::Result<SlimPayload> {
 
     let compressed = URL_SAFE_NO_PAD
         .decode(encoded)
-        .context("Invalid slim import string (base64 decode failed)")?;
+        .context("Некорректная строка краткого импорта (ошибка base64)")?;
 
     let decompressed = decompress_bytes_with_limit(&compressed, MAX_IMPORT_JSON_BYTES)
-        .context("Invalid slim import string (decompression failed)")?;
+        .context("Некорректная строка краткого импорта (ошибка распаковки)")?;
 
     let parsed: SlimPayload = serde_json::from_slice(&decompressed)
-        .context("Invalid slim import string (JSON parse failed)")?;
+        .context("Некорректная строка краткого импорта (ошибка JSON)")?;
 
     validate_slim_payload(&parsed)?;
     Ok(parsed)
@@ -509,19 +510,19 @@ fn decode_slim_payload(payload: &str) -> anyhow::Result<SlimPayload> {
 
 fn validate_slim_payload(payload: &SlimPayload) -> anyhow::Result<()> {
     if payload.version != SLIM_FORMAT_VERSION {
-        anyhow::bail!("Unsupported slim payload version: {}", payload.version);
+        anyhow::bail!("Неподдерживаемая версия кратких данных: {}", payload.version);
     }
 
     let mut names = HashSet::new();
 
     for account in &payload.accounts {
         if account.name.trim().is_empty() {
-            anyhow::bail!("Slim import contains an account with empty name");
+            anyhow::bail!("В кратком импорте есть аккаунт без имени");
         }
 
         if !names.insert(account.name.clone()) {
             anyhow::bail!(
-                "Slim import contains duplicate account name: {}",
+                "В кратком импорте повторяется имя аккаунта: {}",
                 account.name
             );
         }
@@ -533,7 +534,7 @@ fn validate_slim_payload(payload: &SlimPayload) -> anyhow::Result<()> {
                     .as_ref()
                     .map_or(true, |key| key.trim().is_empty())
                 {
-                    anyhow::bail!("API key is missing for account {}", account.name);
+                    anyhow::bail!("Для аккаунта {} отсутствует API-ключ", account.name);
                 }
             }
             SLIM_AUTH_CHATGPT => {
@@ -542,12 +543,12 @@ fn validate_slim_payload(payload: &SlimPayload) -> anyhow::Result<()> {
                     .as_ref()
                     .map_or(true, |token| token.trim().is_empty())
                 {
-                    anyhow::bail!("Refresh token is missing for account {}", account.name);
+                    anyhow::bail!("Для аккаунта {} отсутствует refresh token", account.name);
                 }
             }
             _ => {
                 anyhow::bail!(
-                    "Unsupported auth type {} for account {}",
+                    "Неподдерживаемый тип входа {} для аккаунта {}",
                     account.auth_type,
                     account.name
                 );
@@ -557,7 +558,7 @@ fn validate_slim_payload(payload: &SlimPayload) -> anyhow::Result<()> {
 
     if let Some(active_name) = &payload.active_name {
         if !names.contains(active_name) {
-            anyhow::bail!("Slim import references missing active account: {active_name}");
+            anyhow::bail!("Краткий импорт ссылается на отсутствующий активный аккаунт: {active_name}");
         }
     }
 
@@ -651,7 +652,7 @@ fn encode_full_encrypted_store(store: &AccountsStore, passphrase: &str) -> anyho
     let cipher = XChaCha20Poly1305::new((&key).into());
     let ciphertext = cipher
         .encrypt(XNonce::from_slice(&nonce), compressed.as_slice())
-        .map_err(|_| anyhow::anyhow!("Failed to encrypt account store"))?;
+        .map_err(|_| anyhow::anyhow!("Не удалось зашифровать хранилище аккаунтов"))?;
 
     let mut out = Vec::with_capacity(4 + 1 + FULL_SALT_LEN + FULL_NONCE_LEN + ciphertext.len());
     out.extend_from_slice(FULL_FILE_MAGIC);
@@ -668,21 +669,21 @@ fn decode_full_encrypted_store(
     passphrase: &str,
 ) -> anyhow::Result<AccountsStore> {
     if file_bytes.len() as u64 > MAX_IMPORT_FILE_BYTES {
-        anyhow::bail!("Encrypted file is too large");
+        anyhow::bail!("Зашифрованный файл слишком большой");
     }
 
     let header_len = 4 + 1 + FULL_SALT_LEN + FULL_NONCE_LEN;
     if file_bytes.len() <= header_len {
-        anyhow::bail!("Encrypted file is invalid or truncated");
+        anyhow::bail!("Зашифрованный файл повреждён или обрезан");
     }
 
     if &file_bytes[..4] != FULL_FILE_MAGIC {
-        anyhow::bail!("Encrypted file header is invalid");
+        anyhow::bail!("Заголовок зашифрованного файла некорректен");
     }
 
     let version = file_bytes[4];
     if version != FULL_FILE_VERSION {
-        anyhow::bail!("Unsupported encrypted file version: {version}");
+        anyhow::bail!("Неподдерживаемая версия зашифрованного файла: {version}");
     }
 
     let salt_start = 5;
@@ -698,14 +699,14 @@ fn decode_full_encrypted_store(
     let compressed = cipher
         .decrypt(XNonce::from_slice(nonce), ciphertext)
         .map_err(|_| {
-            anyhow::anyhow!("Failed to decrypt file (wrong passphrase or corrupted file)")
+            anyhow::anyhow!("Не удалось расшифровать файл (неверный пароль или файл повреждён)")
         })?;
 
     let json = decompress_bytes_with_limit(&compressed, MAX_IMPORT_JSON_BYTES)
-        .context("Failed to decompress decrypted payload")?;
+        .context("Не удалось распаковать расшифрованные данные")?;
 
     let store: AccountsStore =
-        serde_json::from_slice(&json).context("Failed to parse decrypted account payload")?;
+        serde_json::from_slice(&json).context("Не удалось разобрать расшифрованные данные аккаунтов")?;
 
     Ok(store)
 }
@@ -729,7 +730,7 @@ fn decompress_bytes_with_limit(input: &[u8], max_bytes: u64) -> anyhow::Result<V
     limited.read_to_end(&mut decompressed)?;
 
     if decompressed.len() as u64 > max_bytes {
-        anyhow::bail!("Import data is too large");
+        anyhow::bail!("Данные импорта слишком большие");
     }
 
     Ok(decompressed)
@@ -752,7 +753,7 @@ fn read_encrypted_file(path: &str) -> anyhow::Result<Vec<u8>> {
     let metadata =
         fs::metadata(path).with_context(|| format!("Failed to read file metadata: {path}"))?;
     if metadata.len() > MAX_IMPORT_FILE_BYTES {
-        anyhow::bail!("Encrypted file is too large");
+        anyhow::bail!("Зашифрованный файл слишком большой");
     }
 
     fs::read(path).with_context(|| format!("Failed to read file: {path}"))
@@ -764,22 +765,22 @@ fn validate_imported_store(store: &AccountsStore) -> anyhow::Result<()> {
 
     for account in &store.accounts {
         if account.id.trim().is_empty() {
-            anyhow::bail!("Import contains an account with empty id");
+            anyhow::bail!("В импорте есть аккаунт без идентификатора");
         }
         if account.name.trim().is_empty() {
-            anyhow::bail!("Import contains an account with empty name");
+            anyhow::bail!("В импорте есть аккаунт без имени");
         }
         if !ids.insert(account.id.clone()) {
-            anyhow::bail!("Import contains duplicate account id: {}", account.id);
+            anyhow::bail!("В импорте повторяется идентификатор аккаунта: {}", account.id);
         }
         if !names.insert(account.name.clone()) {
-            anyhow::bail!("Import contains duplicate account name: {}", account.name);
+            anyhow::bail!("В импорте повторяется имя аккаунта: {}", account.name);
         }
     }
 
     if let Some(active_id) = &store.active_account_id {
         if !ids.contains(active_id) {
-            anyhow::bail!("Import references a missing active account: {active_id}");
+            anyhow::bail!("Импорт ссылается на отсутствующий активный аккаунт: {active_id}");
         }
     }
 

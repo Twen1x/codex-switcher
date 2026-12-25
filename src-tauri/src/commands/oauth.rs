@@ -36,9 +36,9 @@ pub async fn start_login(
             .accounts
             .iter()
             .find(|a| &a.id == id)
-            .ok_or("Account no longer exists")?;
+            .ok_or("Аккаунт больше не существует")?;
         if !matches!(account.auth_data, AuthData::ChatGPT { .. }) {
-            return Err("Only ChatGPT accounts support re-login".into());
+            return Err("Повторный вход доступен только для аккаунтов ChatGPT".into());
         }
         if store.active_account_id.as_ref() == Some(id) {
             ensure_active_relogin_safe()?;
@@ -62,7 +62,7 @@ pub async fn start_login(
 
 fn ensure_active_relogin_safe() -> Result<(), String> {
     super::process::ensure_no_codex_sessions().map_err(|_| {
-        "Close Codex or switch to another account before re-logging in to the active account."
+        "Перед повторным входом в активный аккаунт закройте Codex или переключитесь на другой аккаунт."
             .into()
     })
 }
@@ -71,12 +71,12 @@ fn ensure_active_relogin_safe() -> Result<(), String> {
 /// the active account rewrites auth.json, so never replace such a login.
 fn ensure_live_auth_is_not_another_login(account: &StoredAccount) -> Result<(), String> {
     let live = read_current_auth()
-        .map_err(|e| format!("Could not read Codex auth; saved account was not changed: {e}"))?;
+        .map_err(|e| format!("Не удалось прочитать вход Codex; сохранённый аккаунт не изменён: {e}"))?;
     match live {
         Some(live)
             if !super::account::live_auth_matches_account(account, &live)
                 || has_different_subject(account, &live) => Err(
-            "Codex is signed in to a different account. Switch to another account in Switcher first, then re-login to this one."
+            "Codex вошёл в другой аккаунт. Сначала переключитесь на другой аккаунт в Switcher, затем выполните повторный вход в этот."
                 .into(),
         ),
         _ => Ok(()),
@@ -112,7 +112,7 @@ fn validate_relogin_identity(old: &StoredAccount, new: &StoredAccount) -> Result
         },
     ) = (&old.auth_data, &new.auth_data)
     else {
-        return Err("Only ChatGPT accounts support re-login".into());
+        return Err("Повторный вход доступен только для аккаунтов ChatGPT".into());
     };
     let old_claims = parse_chatgpt_id_token_claims(old_token);
     let new_claims = parse_chatgpt_id_token_claims(new_token);
@@ -129,7 +129,7 @@ fn validate_relogin_identity(old: &StoredAccount, new: &StoredAccount) -> Result
     };
     if !same_user || old_workspace.is_none_or(|id| id.is_empty()) || old_workspace != new_workspace
     {
-        return Err("Login does not match this account and workspace. Sign in with the original account and select the same workspace.".into());
+        return Err("Вход не совпадает с этим аккаунтом и рабочим пространством. Войдите исходным аккаунтом и выберите то же рабочее пространство.".into());
     }
     Ok(())
 }
@@ -149,7 +149,7 @@ fn save_relogin_with_check(
         .accounts
         .iter_mut()
         .find(|a| a.id == id)
-        .ok_or("Account no longer exists")?;
+        .ok_or("Аккаунт больше не существует")?;
     validate_relogin_identity(account, &new)?;
     if active {
         check_active()?;
@@ -164,12 +164,12 @@ fn save_relogin_with_check(
         // Live auth is the source of truth during reconciliation. Write it first
         // so an I/O failure cannot later replace renewed tokens with stale ones.
         switch_to_account(&updated).map_err(|e| {
-            format!("Could not update Codex auth; saved account was not changed: {e}")
+            format!("Не удалось обновить вход Codex; сохранённый аккаунт не изменён: {e}")
         })?;
     }
     save_accounts(&store).map_err(|e| {
         if active {
-            format!("Codex login renewed, but saving the account failed: {e}. Refresh usage to sync it again.")
+            format!("Вход Codex обновлён, но сохранить аккаунт не удалось: {e}. Обновите использование, чтобы снова синхронизировать.")
         } else {
             e.to_string()
         }
@@ -189,12 +189,12 @@ pub(crate) async fn complete_login_queued(
 ) -> Result<AccountInfo, String> {
     let (rx, cancelled, reauth_account_id) = {
         let mut pending = PENDING_OAUTH.lock().unwrap();
-        let pending = pending.as_mut().ok_or("No pending OAuth login")?;
+        let pending = pending.as_mut().ok_or("Нет ожидающего входа OAuth")?;
         (
             pending
                 .rx
                 .take()
-                .ok_or("OAuth login is already being completed")?,
+                .ok_or("Вход OAuth уже завершается")?,
             pending.cancelled.clone(),
             pending.reauth_account_id.clone(),
         )
@@ -204,7 +204,7 @@ pub(crate) async fn complete_login_queued(
         let _queued = queue.lock().await;
         let _auth_guard = AUTH_OPERATION_LOCK.lock().await;
         if cancelled.load(Ordering::Relaxed) {
-            return Err("OAuth login cancelled".into());
+            return Err("Вход OAuth отменён".into());
         }
         let stored = if let Some(id) = reauth_account_id {
             save_relogin(&id, account)?

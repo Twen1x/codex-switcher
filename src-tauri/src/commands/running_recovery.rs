@@ -44,7 +44,7 @@ pub(super) async fn open_rollouts() -> Result<HashSet<PathBuf>, String> {
         let inventory = String::from_utf8_lossy(&output.stdout);
         // lsof returns 1 when a short-lived child exits while the inventory is read.
         if !output.status.success() && !inventory.lines().any(|line| line.starts_with('p')) {
-            return Err("Could not inspect running Codex chats before switching".into());
+            return Err("Не удалось проверить запущенные чаты Codex перед переключением".into());
         }
         Ok(parse_open_rollouts(&inventory))
     }

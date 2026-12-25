@@ -63,10 +63,10 @@ export function formatResetCreditDateTime(
   expiresAt: string | null,
   options: ResetCreditDateTimeFormatOptions = {},
 ): string {
-  if (!expiresAt) return "No expiry";
+  if (!expiresAt) return "Без срока";
 
   const expiry = new Date(expiresAt);
-  if (Number.isNaN(expiry.getTime())) return "Expiry unavailable";
+  if (Number.isNaN(expiry.getTime())) return "Срок недоступен";
 
   return new Intl.DateTimeFormat(options.locale, {
     month: "short",

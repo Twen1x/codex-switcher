@@ -42,25 +42,21 @@ export function useForceCloseCodexProcesses({
       const closedCount = Math.max(0, processCount - remainingCount);
 
       if (!latestProcessInfo) {
-        showToast("Could not verify that Codex closed. Account switching and reopening were skipped.", true);
+        showToast("Не удалось подтвердить закрытие Codex. Переключение аккаунта и повторное открытие пропущены.", true);
       } else if (result.targeted_count === 0) {
-        showToast("No running Codex processes found.");
+        showToast("Запущенные процессы Codex не найдены.");
       } else if (remainingCount === 0) {
         showToast(
-          `${forceClose ? "Force closed" : "Closed"} ${processCount} Codex session${
-            processCount === 1 ? "" : "s"
-          }.`
+          `${forceClose ? "Принудительно закрыто" : "Закрыто"} процессов Codex: ${processCount}.`
         );
       } else if (closedCount > 0) {
         showToast(
-          `${forceClose ? "Force closed" : "Closed"} ${closedCount}/${processCount} Codex sessions. ${remainingCount} still running.`,
+          `${forceClose ? "Принудительно закрыто" : "Закрыто"} ${closedCount}/${processCount} процессов Codex. Ещё запущено: ${remainingCount}.`,
           true
         );
       } else {
         showToast(
-          `Could not ${forceClose ? "force close" : "gracefully close"} ${remainingCount} Codex session${
-            remainingCount === 1 ? "" : "s"
-          }.`,
+          `Не удалось ${forceClose ? "принудительно закрыть" : "закрыть"} процессы Codex: ${remainingCount}.`,
           true
         );
       }
@@ -69,7 +65,7 @@ export function useForceCloseCodexProcesses({
     } catch (err) {
       console.error("Failed to close Codex processes:", err);
       if (requireAllDesktops) throw err;
-      showToast(`Close failed: ${formatError(err)}`, true);
+      showToast(`Не удалось закрыть Codex: ${formatError(err)}`, true);
       return null;
     } finally {
       setConfirmOpen(false);

@@ -36,6 +36,7 @@ export function useAccounts() {
       has_credits: null,
       unlimited_credits: null,
       credits_balance: null,
+      fetched_at: null,
       error: message,
     }),
     []
@@ -68,6 +69,25 @@ export function useAccounts() {
     []
   );
 
+  const attachCachedUsage = useCallback(async (accountList: AccountInfo[]) => {
+    try {
+      const cached = await invokeBackend<UsageInfo[]>("list_cached_usage");
+      const cachedById = new Map(cached.map((usage) => [usage.account_id, usage]));
+      setAccounts((prev) =>
+        accountList.map((account) => {
+          const current = prev.find((item) => item.id === account.id);
+          return {
+            ...account,
+            usage: current?.usage ?? cachedById.get(account.id),
+            usageLoading: current?.usageLoading ?? false,
+          };
+        })
+      );
+    } catch (err) {
+      console.warn("Failed to load saved usage:", err);
+    }
+  }, []);
+
   const loadAccounts = useCallback(async (preserveUsage = false) => {
     try {
       setLoading(true);
@@ -88,6 +108,7 @@ export function useAccounts() {
         });
       } else {
         setAccounts(accountList.map((a) => ({ ...a, usageLoading: false })));
+        await attachCachedUsage(accountList);
       }
       return accountList;
     } catch (err) {
@@ -96,7 +117,7 @@ export function useAccounts() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [attachCachedUsage]);
 
   const refreshMetadata = useCallback(
     async (
@@ -183,9 +204,13 @@ export function useAccounts() {
             } catch (err) {
               console.error("Failed to refresh usage:", err);
               const message = err instanceof Error ? err.message : String(err);
+              const previous = accountsRef.current.find((item) => item.id === account.id)?.usage;
               usageResults.set(
                 account.id,
-                buildUsageError(account.id, message, account.plan_type ?? null)
+                previous &&
+                  (previous.primary_used_percent != null || previous.secondary_used_percent != null)
+                  ? { ...previous, error: message }
+                  : buildUsageError(account.id, message, account.plan_type ?? null)
               );
             }
           },
@@ -248,15 +273,16 @@ export function useAccounts() {
       console.error("Failed to refresh single usage:", err);
       const message = err instanceof Error ? err.message : String(err);
       setAccounts((prev) =>
-        prev.map((a) =>
-          a.id === accountId
-            ? {
-                ...a,
-                usage: buildUsageError(accountId, message, a.plan_type ?? null),
-                usageLoading: false,
-              }
-            : a
-        )
+        prev.map((a) => {
+          if (a.id !== accountId) return a;
+          const previous = a.usage;
+          const usage =
+            previous &&
+            (previous.primary_used_percent != null || previous.secondary_used_percent != null)
+              ? { ...previous, error: message }
+              : buildUsageError(accountId, message, a.plan_type ?? null);
+          return { ...a, usage, usageLoading: false };
+        })
       );
       throw err;
     }
