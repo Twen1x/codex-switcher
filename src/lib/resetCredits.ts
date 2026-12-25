@@ -1,4 +1,5 @@
 import type { AccountResetCredit, AccountResetCredits } from "../types";
+import { dateLocale, t } from "./i18n.ts";
 
 interface ResetCreditDateTimeFormatOptions {
   compact?: boolean;
@@ -63,12 +64,12 @@ export function formatResetCreditDateTime(
   expiresAt: string | null,
   options: ResetCreditDateTimeFormatOptions = {},
 ): string {
-  if (!expiresAt) return "Без срока";
+  if (!expiresAt) return t("Без срока");
 
   const expiry = new Date(expiresAt);
-  if (Number.isNaN(expiry.getTime())) return "Срок недоступен";
+  if (Number.isNaN(expiry.getTime())) return t("Срок недоступен");
 
-  return new Intl.DateTimeFormat(options.locale, {
+  return new Intl.DateTimeFormat(options.locale ?? dateLocale(), {
     month: "short",
     day: "numeric",
     ...(options.compact ? {} : { year: "numeric" }),

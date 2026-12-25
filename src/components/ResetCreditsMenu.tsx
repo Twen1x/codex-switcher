@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { AccountResetCredits } from "../types";
 import { formatResetCreditDateTime, getAvailableResetCredits, getResetCreditsDisplayCount } from "../lib/resetCredits";
+import { t, useLang } from "../lib/i18n";
 
 function getResetCreditsTone(resetCredits: AccountResetCredits | null): {
   container: string;
@@ -42,8 +43,8 @@ function getResetCreditsTone(resetCredits: AccountResetCredits | null): {
 
 function formatExpiryDetail(expiresAt: string | null): string {
   const expiry = formatResetCreditDateTime(expiresAt);
-  if (expiry === "Без срока" || expiry === "Срок недоступен") return expiry;
-  return `Истекает ${expiry}`;
+  if (expiry === t("Без срока") || expiry === t("Срок недоступен")) return expiry;
+  return t("Истекает {date}", { date: expiry });
 }
 
 export function ResetCreditsMenu({
@@ -53,6 +54,7 @@ export function ResetCreditsMenu({
   compact: boolean;
   resetCredits: AccountResetCredits | null;
 }) {
+  useLang();
   const [isOpen, setIsOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -60,17 +62,17 @@ export function ResetCreditsMenu({
   const availableCredits = getAvailableResetCredits(resetCredits);
   const count = getResetCreditsDisplayCount(resetCredits);
   const unknownDetails = Math.max(0, count - availableCredits.length);
-  const countLabel = count === 1 ? "1 сброс" : `${count} сбросов`;
+  const countLabel = count === 1 ? t("1 сброс") : t("{count} сбросов", { count });
   const nextExpiry = formatResetCreditDateTime(
     availableCredits[0]?.expires_at ?? resetCredits?.next_expires_at ?? null,
     { compact },
   );
   const nextExpiryLabel =
-    nextExpiry === "Без срока"
-      ? "срок неизвестен"
-      : nextExpiry === "Срок недоступен"
-        ? "срок недоступен"
-        : `ближайший ${nextExpiry}`;
+    nextExpiry === t("Без срока")
+      ? t("срок неизвестен")
+      : nextExpiry === t("Срок недоступен")
+        ? t("срок недоступен")
+        : t("ближайший {date}", { date: nextExpiry });
   const tone = getResetCreditsTone(resetCredits);
 
   useEffect(() => {
@@ -115,7 +117,7 @@ export function ResetCreditsMenu({
             ? `flex min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] leading-none transition-colors hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${tone.container} ${tone.text}`
             : `flex max-w-full items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition-colors hover:brightness-95 focus:outline-none focus:ring-2 focus:ring-sky-400/60 ${tone.container}`
         }
-        title={`${countLabel} · ${nextExpiryLabel} · Нажмите, чтобы увидеть сроки`}
+        title={t("{count} · {expiry} · Нажмите, чтобы увидеть сроки", { count: countLabel, expiry: nextExpiryLabel })}
       >
         <span
           className={
@@ -149,12 +151,12 @@ export function ResetCreditsMenu({
         <div
           id={popupId}
           role="dialog"
-          aria-label="Сроки сбросов лимита"
+          aria-label={t("Сроки сбросов лимита")}
           className="absolute right-0 top-full z-30 mt-2 w-80 max-w-[calc(100vw-3rem)] overflow-hidden rounded-xl border border-gray-200 bg-white text-left shadow-xl dark:border-gray-700 dark:bg-gray-900"
         >
           <div className="flex items-center justify-between border-b border-gray-100 px-3 py-2.5 dark:border-gray-800">
             <span className="text-xs font-semibold text-gray-900 dark:text-gray-100">
-              Доступные сбросы
+              {t("Доступные сбросы")}
             </span>
             <span className="text-[11px] text-gray-500 dark:text-gray-400">
               {count}
@@ -171,7 +173,7 @@ export function ResetCreditsMenu({
                 </span>
                 <div className="min-w-0">
                   <div className="truncate font-medium text-gray-800 dark:text-gray-200">
-                    {credit.title?.trim() || `Сброс ${index + 1}`}
+                    {credit.title?.trim() || t("Сброс {index}", { index: index + 1 })}
                   </div>
                   <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
                     {formatExpiryDetail(credit.expires_at)}
@@ -182,11 +184,11 @@ export function ResetCreditsMenu({
           </div>
           {unknownDetails > 0 && (
             <div className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
-              {unknownDetails} {unknownDetails === 1 ? "сброс не имеет" : "сбросов не имеют"} отдельных данных о сроке от OpenAI.
+              {unknownDetails} {unknownDetails === 1 ? t("сброс не имеет отдельных данных о сроке от OpenAI.") : t("сбросов не имеют отдельных данных о сроке от OpenAI.")}
             </div>
           )}
           <div className="border-t border-gray-100 px-3 py-2 text-[10px] text-gray-400 dark:border-gray-800 dark:text-gray-500">
-            Время указано в вашем местном часовом поясе
+            {t("Время указано в вашем местном часовом поясе")}
           </div>
         </div>
       )}

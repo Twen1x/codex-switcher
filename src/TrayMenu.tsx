@@ -12,6 +12,15 @@ import {
   readAutoWarmupAllEnabled,
   writeAutoWarmupAllEnabled,
 } from "./lib/autoWarmup";
+import {
+  applyLang,
+  dateLocale,
+  LANG_CHANGED_EVENT,
+  syncLangFromStorage,
+  t,
+  useLang,
+  type Lang,
+} from "./lib/i18n";
 
 const TRAY_REFRESH_EVENT = "tray-refresh";
 const ACCOUNTS_CHANGED_EVENT = "accounts-changed";
@@ -20,13 +29,13 @@ const SWITCH_ACCOUNT_BLOCKED_EVENT = "switch-account-blocked";
 const CODEX_RUNNING_PREFIX = "Нельзя переключить аккаунт, пока";
 
 function formatError(err: unknown): string {
-  if (!err) return "Неизвестная ошибка";
+  if (!err) return t("Неизвестная ошибка");
   if (err instanceof Error && err.message) return err.message;
   if (typeof err === "string") return err;
   try {
     return JSON.stringify(err);
   } catch {
-    return "Неизвестная ошибка";
+    return t("Неизвестная ошибка");
   }
 }
 
@@ -61,13 +70,13 @@ function formatResetAt(resetAt: number | null | undefined): string | null {
   if (!resetAt) return null;
 
   const diff = resetAt - Math.floor(Date.now() / 1000);
-  if (diff <= 0) return "сейчас";
-  if (diff < 60) return `${diff} с`;
-  if (diff < 3600) return `${Math.floor(diff / 60)} мин`;
+  if (diff <= 0) return t("сейчас");
+  if (diff < 60) return `${diff} ${t("с")}`;
+  if (diff < 3600) return `${Math.floor(diff / 60)} ${t("мин")}`;
   if (diff < 86_400) {
-    return `${Math.floor(diff / 3600)} ч ${Math.floor((diff % 3600) / 60)} мин`;
+    return `${Math.floor(diff / 3600)} ${t("ч")} ${Math.floor((diff % 3600) / 60)} ${t("мин")}`;
   }
-  return `${Math.floor(diff / 86_400)} д ${Math.floor((diff % 86_400) / 3600)} ч`;
+  return `${Math.floor(diff / 86_400)} ${t("д")} ${Math.floor((diff % 86_400) / 3600)} ${t("ч")}`;
 }
 
 function formatExactResetTime(
@@ -80,10 +89,10 @@ function formatExactResetTime(
   const diff = resetAt - Math.floor(Date.now() / 1000);
 
   if (isWeekly && diff > 86_400) {
-    return new Intl.DateTimeFormat("ru-RU", { month: "short", day: "numeric" }).format(date);
+    return new Intl.DateTimeFormat(dateLocale(), { month: "short", day: "numeric" }).format(date);
   }
 
-  return new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" }).format(date);
+  return new Intl.DateTimeFormat(dateLocale(), { hour: "2-digit", minute: "2-digit" }).format(date);
 }
 
 function formatTokens(tokens: number | null | undefined): string {
@@ -121,6 +130,7 @@ function retainUsageForAccounts(
 }
 
 function TrayMenu() {
+  useLang();
   const [accounts, setAccounts] = useState<AccountInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
@@ -188,7 +198,7 @@ function TrayMenu() {
         [active.id]: {
           account_id: active.id,
           available: false,
-          source: "Статистика Codex через сервер ChatGPT",
+          source: t("Статистика Codex через сервер ChatGPT"),
           generated_at: null,
           stats_as_of: null,
           summary: {
@@ -298,12 +308,14 @@ function TrayMenu() {
     let unlistenRefresh: (() => void) | undefined;
     let unlistenChanged: (() => void) | undefined;
     let unlistenTheme: (() => void) | undefined;
+    let unlistenLang: (() => void) | undefined;
     let unlistenAutoWarmup: (() => void) | undefined;
 
     void (async () => {
       const { listen } = await import("@tauri-apps/api/event");
       unlistenRefresh = await listen(TRAY_REFRESH_EVENT, () => {
         syncThemeFromStorage();
+        syncLangFromStorage();
         setAutoWarmupAllEnabled(readAutoWarmupAllEnabled());
         void load();
       });
@@ -311,6 +323,11 @@ function TrayMenu() {
       unlistenTheme = await listen<ThemeMode>(THEME_CHANGED_EVENT, ({ payload }) => {
         if (payload === "light" || payload === "dark") {
           applyTheme(payload);
+        }
+      });
+      unlistenLang = await listen<Lang>(LANG_CHANGED_EVENT, ({ payload }) => {
+        if (payload === "ru" || payload === "en") {
+          applyLang(payload);
         }
       });
       unlistenAutoWarmup = await listen<boolean>(
@@ -327,6 +344,7 @@ function TrayMenu() {
       unlistenRefresh?.();
       unlistenChanged?.();
       unlistenTheme?.();
+      unlistenLang?.();
       unlistenAutoWarmup?.();
     };
   }, [load]);
@@ -375,8 +393,8 @@ function TrayMenu() {
           disabled={accounts.length === 0}
           title={
             autoWarmupAllEnabled
-              ? "Выключить автопрогрев для всех аккаунтов"
-              : "Включить автопрогрев для всех аккаунтов"
+              ? t("Выключить автопрогрев для всех аккаунтов")
+              : t("Включить автопрогрев для всех аккаунтов")
           }
           className={`ml-auto rounded-md px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50 ${
             autoWarmupAllEnabled
@@ -384,12 +402,12 @@ function TrayMenu() {
               : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
           }`}
         >
-          Авто: {autoWarmupAllEnabled ? "вкл" : "выкл"}
+          {autoWarmupAllEnabled ? t("Авто: вкл") : t("Авто: выкл")}
         </button>
         <button
           onClick={() => void handleRefresh()}
           disabled={refreshing}
-          title="Обновить использование"
+          title={t("Обновить использование")}
           className="flex h-6 w-6 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
         >
           <span className={`text-base leading-none ${refreshing ? "inline-block animate-spin" : ""}`}>
@@ -401,11 +419,11 @@ function TrayMenu() {
       <div className="flex-1 overflow-y-auto p-1.5">
         {loading ? (
           <div className="px-2 py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-            Загрузка...
+            {t("Загрузка...")}
           </div>
         ) : accounts.length === 0 ? (
           <div className="px-2 py-6 text-center text-xs text-gray-500 dark:text-gray-400">
-            Аккаунты не настроены
+            {t("Аккаунты не настроены")}
           </div>
         ) : (
           accounts.map((account) => {
@@ -416,12 +434,12 @@ function TrayMenu() {
               usage && (usage.primary_used_percent != null || usage.secondary_used_percent != null)
                 ? ([
                     {
-                      label: "Сессия",
+                      label: t("Сессия"),
                       used: usage.primary_used_percent,
                       resetAt: usage.primary_resets_at,
                     },
                     {
-                      label: "Неделя",
+                      label: t("Неделя"),
                       used: usage.secondary_used_percent,
                       resetAt: usage.secondary_resets_at,
                     },
@@ -475,7 +493,7 @@ function TrayMenu() {
                         const remaining = Math.max(0, 100 - w.used);
                         const tone = remainingTone(remaining);
                         const reset = formatResetAt(w.resetAt);
-                        const exactReset = formatExactResetTime(w.resetAt, w.label === "Неделя");
+                        const exactReset = formatExactResetTime(w.resetAt, w.label === t("Неделя"));
                         return (
                           <span key={w.label} className="block">
                             <span className="flex items-center gap-1">
@@ -494,11 +512,11 @@ function TrayMenu() {
                             </span>
                             <span className="mt-0.5 flex justify-between text-[11px] text-gray-500 dark:text-gray-400">
                               <span className={tone.text}>
-                                {remaining.toFixed(0)}% осталось
+                                {t("{percent}% осталось", { percent: remaining.toFixed(0) })}
                               </span>
                               {reset && (
                                 <span className="shrink-0 whitespace-nowrap">
-                                  {reset === "сейчас" ? "Сброс сейчас" : `Сброс через ${reset}`}
+                                  {reset === t("сейчас") ? t("Сброс сейчас") : t("Сброс через {reset}", { reset })}
                                   {exactReset && ` • ${exactReset}`}
                                 </span>
                               )}
@@ -509,7 +527,7 @@ function TrayMenu() {
                     </span>
                   ) : usage?.error ? (
                     <span className="block truncate text-xs text-red-500 dark:text-red-400">
-                      Использование недоступно
+                      {t("Использование недоступно")}
                     </span>
                   ) : account.email ? (
                     <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
@@ -518,7 +536,7 @@ function TrayMenu() {
                   ) : null}
                   {windows.length > 0 && usage?.error ? (
                     <span className="mt-1 block text-[11px] text-gray-500 dark:text-gray-400">
-                      Сохранённые лимиты
+                      {t("Сохранённые лимиты")}
                     </span>
                   ) : null}
                   {account.is_active && stats?.available && (
@@ -527,13 +545,13 @@ function TrayMenu() {
                         <span className="block font-medium text-gray-900 dark:text-gray-100">
                           {formatTokens(sumDailyTokens(stats, 1))}
                         </span>
-                        <span>сегодня</span>
+                        <span>{t("сегодня")}</span>
                       </span>
                       <span className="rounded-md bg-white px-2 py-1 text-[11px] text-gray-600 shadow-sm dark:bg-gray-950 dark:text-gray-300">
                         <span className="block font-medium text-gray-900 dark:text-gray-100">
                           {formatTokens(sumDailyTokens(stats, 7))}
                         </span>
-                        <span>за 7 дней</span>
+                        <span>{t("за 7 дней")}</span>
                       </span>
                     </span>
                   )}
@@ -566,7 +584,7 @@ function TrayMenu() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             }`}
           >
-            Показать
+            {t("Показать")}
           </button>
           <button
             onClick={() => void handleDockDisplayMode("menu_bar_only")}
@@ -576,7 +594,7 @@ function TrayMenu() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
             }`}
           >
-            Строка меню
+            {t("Строка меню")}
           </button>
         </div>
       )}
@@ -586,13 +604,13 @@ function TrayMenu() {
           onClick={() => void invokeBackend("open_main_window")}
           className="flex-1 rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-gray-100 dark:hover:bg-gray-800"
         >
-          Открыть Codex Switcher
+          {t("Открыть Codex Switcher")}
         </button>
         <button
           onClick={() => void invokeBackend("quit_app")}
           className="rounded-lg px-2 py-1.5 text-sm text-gray-500 transition-colors hover:bg-gray-100 hover:text-red-600 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-red-400"
         >
-          Выход
+          {t("Выход")}
         </button>
       </div>
     </div>

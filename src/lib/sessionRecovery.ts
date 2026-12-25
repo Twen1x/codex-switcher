@@ -1,3 +1,5 @@
+import { t } from "./i18n.ts";
+
 export const AUTO_RESUME_SESSIONS_STORAGE_KEY = "auto-resume-interrupted-codex-sessions";
 
 export function readAutoResumeSessions(): boolean {
@@ -57,7 +59,7 @@ export async function finishSessionRecovery(options: {
       onStateChange({ status: "complete", report });
     } catch (err) {
       acceptingProgress = false;
-      onStateChange({ status: "error", message: `Аккаунт переключён, но автопродолжение не удалось: ${formatError(err)}` });
+      onStateChange({ status: "error", message: t("Аккаунт переключён, но автопродолжение не удалось: {error}", { error: formatError(err) }) });
     }
   } else if (preparedCount > 0) {
     await invoke("cancel_codex_session_recovery").catch(() => undefined);

@@ -1,6 +1,7 @@
 import type { AccountInfo, CodexProcessInfo, UsageInfo } from "../types";
 import { finishForceClose } from "./desktopReopen.ts";
 import { finishSessionRecovery, type RecoveryProgress, type RecoveryState } from "./sessionRecovery.ts";
+import { t } from "./i18n.ts";
 
 export const AUTO_SWITCH_STORAGE_KEY = "auto-switch-exhausted-codex-account";
 export const AUTO_SWITCH_INTERVAL_MS = 60_000;
@@ -33,16 +34,16 @@ interface AutoSwitchDependencies {
 export async function checkQuotaAutoSwitch({ invoke, cancelled, switchAccount }: AutoSwitchDependencies): Promise<{ message: string; switched: boolean }> {
   const result = (message: string, switched = false) => ({ message, switched });
   const active = await invoke<AccountInfo | null>("get_live_active_account_info");
-  if (!active || active.auth_mode === "api_key") return result("Ожидание входа Codex в активный аккаунт ChatGPT.");
+  if (!active || active.auth_mode === "api_key") return result(t("Ожидание входа Codex в активный аккаунт ChatGPT."));
   const usage = await invoke<UsageInfo>("get_usage", { accountId: active.id });
   const state = quotaState(usage);
-  if (state !== "exhausted") return result(state === "available" ? "Лимит отслеживается. У активного аккаунта ещё есть запас." : "Не удалось подтвердить лимит активного аккаунта. Переключение не выполнено.");
+  if (state !== "exhausted") return result(state === "available" ? t("Лимит отслеживается. У активного аккаунта ещё есть запас.") : t("Не удалось подтвердить лимит активного аккаунта. Переключение не выполнено."));
   const accounts = await invoke<AccountInfo[]>("list_accounts");
   const index = accounts.findIndex((account) => account.id === active.id);
-  if (index < 0) return result("Активный аккаунт изменился. Повторная проверка через минуту.");
+  if (index < 0) return result(t("Активный аккаунт изменился. Повторная проверка через минуту."));
   const candidates = [...accounts.slice(index + 1), ...accounts.slice(0, index)];
   for (const candidate of candidates) {
-    if (cancelled()) return result("Проверка автопереключения отменена.");
+    if (cancelled()) return result(t("Проверка автопереключения отменена."));
     if (candidate.auth_mode === "api_key") continue;
     let candidateUsage: UsageInfo;
     try { candidateUsage = await invoke<UsageInfo>("get_usage", { accountId: candidate.id }); }
@@ -50,18 +51,18 @@ export async function checkQuotaAutoSwitch({ invoke, cancelled, switchAccount }:
     if (quotaState(candidateUsage) !== "available") continue;
     // Recheck the source after candidate requests, which can take several seconds.
     const current = await invoke<AccountInfo | null>("get_live_active_account_info");
-    if (current?.id !== active.id) return result("Активный аккаунт изменился. Автопереключение не выполнено.");
-    if (quotaState(await invoke<UsageInfo>("get_usage", { accountId: active.id })) !== "exhausted") return result("Лимит активного аккаунта изменился. Переключение не требуется.");
+    if (current?.id !== active.id) return result(t("Активный аккаунт изменился. Автопереключение не выполнено."));
+    if (quotaState(await invoke<UsageInfo>("get_usage", { accountId: active.id })) !== "exhausted") return result(t("Лимит активного аккаунта изменился. Переключение не требуется."));
     const desktop = await invoke<{ supported: boolean; desktop_count: number; active_count: number }>("get_codex_reopen_info");
     const reopen = desktop.active_count !== 0;
     if (reopen && (!desktop.supported || desktop.desktop_count !== desktop.active_count)) {
-      return result("Автопереключение приостановлено: запущенные процессы Codex нельзя открыть автоматически.");
+      return result(t("Автопереключение приостановлено: запущенные процессы Codex нельзя открыть автоматически."));
     }
-    if (cancelled()) return result("Проверка автопереключения отменена.");
+    if (cancelled()) return result(t("Проверка автопереключения отменена."));
     await switchAccount(candidate, active.id, reopen);
-    return result("Аккаунт переключён автоматически. Отслеживание возобновится через пять минут.", true);
+    return result(t("Аккаунт переключён автоматически. Отслеживание возобновится через пять минут."), true);
   }
-  return result("Ни у одного другого аккаунта нет подтверждённого запаса лимита. Повторная проверка через минуту.");
+  return result(t("Ни у одного другого аккаунта нет подтверждённого запаса лимита. Повторная проверка через минуту."));
 }
 
 export async function runAutomaticDesktopSwitch(options: {
@@ -102,36 +103,36 @@ export async function runAutomaticDesktopSwitch(options: {
   let pendingReopenToken: string | null = null;
   try {
     const current = await invoke<AccountInfo | null>("get_live_active_account_info");
-    if (current?.id !== sourceId) throw new Error("Активный аккаунт изменился до закрытия Codex");
-    if (!isAutoSwitchEnabled()) throw new Error("Автопереключение было выключено до закрытия Codex");
+    if (current?.id !== sourceId) throw new Error(t("Активный аккаунт изменился до закрытия Codex"));
+    if (!isAutoSwitchEnabled()) throw new Error(t("Автопереключение было выключено до закрытия Codex"));
     if (autoResumeSessions) {
       preparedRecoveryCount = await invoke<number>("prepare_codex_session_recovery");
-      if (!isAutoSwitchEnabled()) throw new Error("Автопереключение было выключено до закрытия Codex");
+      if (!isAutoSwitchEnabled()) throw new Error(t("Автопереключение было выключено до закрытия Codex"));
     }
     const result = await closeProcesses(true, forceClose, true);
     pendingReopenToken = result?.reopenToken ?? null;
     if (!result?.processInfo?.can_switch) {
-      throw new Error("Не удалось подтвердить закрытие Codex; аккаунт не переключён");
+      throw new Error(t("Не удалось подтвердить закрытие Codex; аккаунт не переключён"));
     }
     if (!result.reopenToken) {
-      throw new Error("Codex закрыт, но не удалось получить данные для повторного открытия; аккаунт не переключён");
+      throw new Error(t("Codex закрыт, но не удалось получить данные для повторного открытия; аккаунт не переключён"));
     }
     await finishForceClose(
       { canSwitch: true, reopenToken: result.reopenToken },
       async () => {
         const activeBeforeSwitch = await invoke<AccountInfo | null>("get_live_active_account_info");
-        if (activeBeforeSwitch?.id !== sourceId) throw new Error("Активный аккаунт изменился до переключения");
+        if (activeBeforeSwitch?.id !== sourceId) throw new Error(t("Активный аккаунт изменился до переключения"));
         await switchAccount(accountId, sourceId);
-        showToast(`Аккаунт переключён после ${forceClose ? "принудительного закрытия" : "закрытия"} Codex.`);
+        showToast(forceClose ? t("Аккаунт переключён после принудительного закрытия Codex.") : t("Аккаунт переключён после закрытия Codex."));
       },
       async (token) => {
         pendingReopenToken = null;
         try {
           await invoke("reopen_closed_codex_desktop", { token });
           reopened = true;
-          showToast("Аккаунт переключён. Приложение Codex снова открыто.");
+          showToast(t("Аккаунт переключён. Приложение Codex снова открыто."));
         } catch (err) {
-          showToast(`Codex закрыт и аккаунт переключён, но повторно открыть не удалось: ${formatError(err)}`, true);
+          showToast(t("Codex закрыт, аккаунт переключён, но повторно открыть не удалось: {error}", { error: formatError(err) }), true);
         }
       },
     );
@@ -139,7 +140,7 @@ export async function runAutomaticDesktopSwitch(options: {
     // do not continue conversations on an account whose quota was not checked.
     if (preparedRecoveryCount > 0 && reopened) {
       const current = await invoke<AccountInfo | null>("get_live_active_account_info");
-      if (current?.id !== accountId) throw new Error("Активный аккаунт изменился; прерванные диалоги не продолжены");
+      if (current?.id !== accountId) throw new Error(t("Активный аккаунт изменился; прерванные диалоги не продолжены"));
     }
     const recoveryCount = preparedRecoveryCount;
     preparedRecoveryCount = 0;
@@ -153,7 +154,7 @@ export async function runAutomaticDesktopSwitch(options: {
       formatError,
       createProgressChannel,
     });
-    if (!reopened) throw new Error("Аккаунт переключён, но Codex не открылся; откройте Codex вручную");
+    if (!reopened) throw new Error(t("Аккаунт переключён, но Codex не открылся; откройте Codex вручную"));
   } catch (err) {
     if (preparedRecoveryCount > 0) {
       await invoke("cancel_codex_session_recovery").catch(() => undefined);
@@ -162,11 +163,11 @@ export async function runAutomaticDesktopSwitch(options: {
     // Nobody may be at the computer, so do not leave Codex closed.
     if (pendingReopenToken) {
       message += await invoke("reopen_closed_codex_desktop", { token: pendingReopenToken }).then(
-        () => ". Приложение Codex снова открыто",
-        (reopenErr) => `. Не удалось снова открыть приложение Codex: ${formatError(reopenErr)}`,
+        () => `. ${t("Приложение Codex снова открыто")}`,
+        (reopenErr) => `. ${t("Не удалось снова открыть приложение Codex: {error}", { error: formatError(reopenErr) })}`,
       );
     }
-    showToast(`Автопереключение приостановлено: ${message}`, true);
+    showToast(t("Автопереключение приостановлено: {error}", { error: message }), true);
     throw new Error(message);
   }
 }

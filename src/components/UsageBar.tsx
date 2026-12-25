@@ -1,5 +1,6 @@
 import type { UsageInfo } from "../types";
 import { formatUsageError } from "../lib/usageError";
+import { dateLocale, t, useLang } from "../lib/i18n";
 
 interface UsageBarProps {
   usage?: UsageInfo;
@@ -10,17 +11,17 @@ function formatResetTime(resetAt: number | null | undefined): string {
   if (!resetAt) return "";
   const now = Math.floor(Date.now() / 1000);
   const diff = resetAt - now;
-  if (diff <= 0) return "сейчас";
-  if (diff < 60) return `${diff} с`;
-  if (diff < 3600) return `${Math.floor(diff / 60)} мин`;
-  return `${Math.floor(diff / 3600)} ч ${Math.floor((diff % 3600) / 60)} мин`;
+  if (diff <= 0) return t("сейчас");
+  if (diff < 60) return `${diff} ${t("с")}`;
+  if (diff < 3600) return `${Math.floor(diff / 60)} ${t("мин")}`;
+  return `${Math.floor(diff / 3600)} ${t("ч")} ${Math.floor((diff % 3600) / 60)} ${t("мин")}`;
 }
 
 function formatExactResetTime(resetAt: number | null | undefined): string {
   if (!resetAt) return "";
 
   const date = new Date(resetAt * 1000);
-  return new Intl.DateTimeFormat("ru-RU", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     month: "long",
     day: "numeric",
     hour: "2-digit",
@@ -30,10 +31,10 @@ function formatExactResetTime(resetAt: number | null | undefined): string {
 
 function formatWindowDuration(minutes: number | null | undefined): string {
   if (!minutes) return "";
-  if (minutes < 60) return `${minutes} мин`;
+  if (minutes < 60) return `${minutes} ${t("мин")}`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ч`;
-  return `${Math.floor(hours / 24)} д`;
+  if (hours < 24) return `${hours} ${t("ч")}`;
+  return `${Math.floor(hours / 24)} ${t("д")}`;
 }
 
 function RateLimitBar({
@@ -65,10 +66,10 @@ function RateLimitBar({
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-        <span>{windowLabel ? `Лимит ${windowLabel}` : label}</span>
+        <span>{windowLabel ? t("Лимит {window}", { window: windowLabel }) : label}</span>
         <span>
-          {remainingPercent.toFixed(0)}% осталось
-          {resetLabel && ` • сброс ${resetLabel}`}
+          {t("{percent}% осталось", { percent: remainingPercent.toFixed(0) })}
+          {resetLabel && ` • ${t("сброс {reset}", { reset: resetLabel })}`}
           {resetLabel && exactResetLabel && ` (${exactResetLabel})`}
         </span>
       </div>
@@ -83,11 +84,12 @@ function RateLimitBar({
 }
 
 export function UsageBar({ usage, loading }: UsageBarProps) {
+  useLang();
   if (loading && !usage) {
     return (
       <div className="space-y-2">
         <div className="text-xs text-gray-400 dark:text-gray-500 italic animate-pulse">
-          Загрузка использования...
+          {t("Загрузка использования...")}
         </div>
         <div className="h-1.5 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden animate-pulse">
           <div className="h-full w-2/3 bg-gray-200 dark:bg-gray-700"></div>
@@ -99,7 +101,7 @@ export function UsageBar({ usage, loading }: UsageBarProps) {
   if (!usage) {
     return (
       <div className="text-xs text-gray-400 dark:text-gray-500 italic py-1 animate-pulse">
-        Загрузка использования...
+        {t("Загрузка использования...")}
       </div>
     );
   }
@@ -121,13 +123,13 @@ export function UsageBar({ usage, loading }: UsageBarProps) {
   if (!hasPrimary && !hasSecondary) {
     return (
       <div className="text-xs text-gray-400 dark:text-gray-500 italic py-1">
-        Нет данных о лимите
+        {t("Нет данных о лимите")}
       </div>
     );
   }
 
   const savedAt = usage.fetched_at
-    ? new Intl.DateTimeFormat("ru-RU", {
+    ? new Intl.DateTimeFormat(dateLocale(), {
         day: "numeric",
         month: "long",
         hour: "2-digit",
@@ -143,14 +145,14 @@ export function UsageBar({ usage, loading }: UsageBarProps) {
             {formatUsageError(usage.error).title}
           </div>
           <div>
-            Показаны последние сохранённые лимиты
-            {savedAt ? ` от ${savedAt}` : ""}.
+            {t("Показаны последние сохранённые лимиты")}
+            {savedAt ? t(" от {time}", { time: savedAt }) : ""}.
           </div>
         </div>
       )}
       {hasPrimary && (
         <RateLimitBar
-          label="Лимит 5 ч"
+          label={t("Лимит 5 ч")}
           usedPercent={usage.primary_used_percent!}
           windowMinutes={usage.primary_window_minutes}
           resetsAt={usage.primary_resets_at}
@@ -158,7 +160,7 @@ export function UsageBar({ usage, loading }: UsageBarProps) {
       )}
       {hasSecondary && (
         <RateLimitBar
-          label="Недельный лимит"
+          label={t("Недельный лимит")}
           usedPercent={usage.secondary_used_percent!}
           windowMinutes={usage.secondary_window_minutes}
           resetsAt={usage.secondary_resets_at}
@@ -166,7 +168,7 @@ export function UsageBar({ usage, loading }: UsageBarProps) {
       )}
       {usage.credits_balance && (
         <div className="text-xs text-gray-500 dark:text-gray-400">
-          Кредиты: {usage.credits_balance}
+          {t("Кредиты: {balance}", { balance: usage.credits_balance })}
         </div>
       )}
     </div>

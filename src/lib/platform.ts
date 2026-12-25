@@ -1,4 +1,5 @@
 import type { ImportAccountsSummary } from "../types";
+import { t } from "./i18n.ts";
 
 export type FileSource = string | File;
 
@@ -26,7 +27,7 @@ export async function invokeBackend<T>(
     const message =
       typeof payload?.error === "string"
         ? payload.error
-        : `Запрос не выполнен, код ${response.status}`;
+        : t("Запрос не выполнен, код {status}", { status: response.status });
     throw new Error(message);
   }
 
@@ -49,7 +50,7 @@ export async function pickAuthJsonFile(): Promise<FileSource | null> {
     const selected = await open({
       multiple: false,
       filters: [{ name: "JSON", extensions: ["json"] }],
-      title: "Выберите файл auth.json",
+      title: t("Выберите файл auth.json"),
     });
 
     if (!selected || Array.isArray(selected)) return null;
@@ -63,9 +64,9 @@ export async function exportFullBackupFile(): Promise<boolean> {
   if (isTauriRuntime()) {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const selected = await save({
-      title: "Экспорт полного зашифрованного файла аккаунтов",
+      title: t("Экспорт полного зашифрованного файла аккаунтов"),
       defaultPath: "codex-switcher-full.cswf",
-      filters: [{ name: "Полная резервная копия Codex Switcher", extensions: ["cswf"] }],
+      filters: [{ name: t("Полная резервная копия Codex Switcher"), extensions: ["cswf"] }],
     });
 
     if (!selected) return false;
@@ -87,8 +88,8 @@ export async function importFullBackupFile(): Promise<ImportAccountsSummary | nu
     const { open } = await import("@tauri-apps/plugin-dialog");
     const selected = await open({
       multiple: false,
-      title: "Импорт полного зашифрованного файла аккаунтов",
-      filters: [{ name: "Полная резервная копия Codex Switcher", extensions: ["cswf"] }],
+      title: t("Импорт полного зашифрованного файла аккаунтов"),
+      filters: [{ name: t("Полная резервная копия Codex Switcher"), extensions: ["cswf"] }],
     });
 
     if (!selected || Array.isArray(selected)) return null;
@@ -107,7 +108,7 @@ export async function importFullBackupFile(): Promise<ImportAccountsSummary | nu
 }
 
 export function describeFileSource(source: FileSource | null): string {
-  if (!source) return "Файл не выбран";
+  if (!source) return t("Файл не выбран");
   return typeof source === "string" ? source : source.name;
 }
 

@@ -9,7 +9,7 @@ import { SettingsModal } from "./components/SettingsModal";
 import { finishForceClose, type DesktopReopenPreference } from "./lib/desktopReopen";
 import type { CodexClosePreference } from "./lib/codexClosePreference";
 import { useForceCloseCodexProcesses } from "./hooks/useForceCloseCodexProcesses";
-import { AccountCard, AddAccountModal, ChatTransferModal, UpdateChecker, WindowResizeBorders } from "./components";
+import { AccountCard, AddAccountModal, ChatTransferModal, GrokBotPanel, UpdateChecker, WindowResizeBorders } from "./components";
 import type { AccountInfo, AccountWithUsage, CodexProcessInfo, DockDisplayMode, UsageInfo } from "./types";
 import {
   exportFullBackupFile,
@@ -47,6 +47,7 @@ import {
 import { getTauriWindow } from "./lib/tauriWindow";
 import { finishSessionRecovery, readAutoResumeSessions, writeAutoResumeSessions, type RecoveryState } from "./lib/sessionRecovery";
 import "./App.css";
+import { setLang, t, useLang } from "./lib/i18n";
 
 const AUTO_WARMUP_CHECK_INTERVAL_MS = 30 * 1000;
 const AUTO_WARMUP_RETRY_BACKOFF_MS = 60 * 1000;
@@ -183,6 +184,7 @@ function matchesAccountSearch(
 }
 
 function App() {
+  const lang = useLang();
   const {
     accounts,
     loading,
@@ -597,7 +599,7 @@ function App() {
       setSwitchingId(accountId);
       const latestProcessInfo = await checkProcesses();
       if (!latestProcessInfo) {
-        showWarmupToast("Не удалось проверить запущенные процессы Codex. Попробуйте ещё раз.", true);
+        showWarmupToast(t("Не удалось проверить запущенные процессы Codex. Попробуйте ещё раз."), true);
         return;
       }
       if (!latestProcessInfo.can_switch) {
@@ -614,7 +616,7 @@ function App() {
         setPendingSwitchAccountId(accountId);
         setForceCloseConfirmOpen(true);
       } else {
-        showWarmupToast(`Не удалось переключить: ${formatWarmupError(err)}`, true);
+        showWarmupToast(t("Не удалось переключить: {error}", { error: formatWarmupError(err) }), true);
       }
     } finally {
       setSwitchingId(null);
@@ -655,15 +657,15 @@ function App() {
   }, []);
 
   const formatWarmupError = useCallback((err: unknown) => {
-    if (!err) return "Неизвестная ошибка";
+    if (!err) return t("Неизвестная ошибка");
     if (err instanceof Error && err.message) return err.message;
     if (typeof err === "string") return err;
     try {
       return JSON.stringify(err);
     } catch {
-      return "Неизвестная ошибка";
+      return t("Неизвестная ошибка");
     }
-  }, []);
+  }, [lang]);
 
   const markSuccessfulWarmup = useCallback(
     (accountId: string, timestamp = Date.now(), window?: AutoWarmupWindow) => {
@@ -702,14 +704,14 @@ function App() {
     try {
       desktopReopen.savePreference(value);
     } catch (err) {
-      showWarmupToast(`Не удалось сохранить настройку: ${formatWarmupError(err)}`, true);
+      showWarmupToast(t("Не удалось сохранить настройку: {error}", { error: formatWarmupError(err) }), true);
     }
   };
   const saveCodexClosePreference = (value: CodexClosePreference) => {
     try {
       codexClose.savePreference(value);
     } catch (err) {
-      showWarmupToast(`Не удалось сохранить способ закрытия: ${formatWarmupError(err)}`, true);
+      showWarmupToast(t("Не удалось сохранить способ закрытия: {error}", { error: formatWarmupError(err) }), true);
     }
   };
 
@@ -726,7 +728,7 @@ function App() {
         SWITCH_ACCOUNT_BLOCKED_EVENT,
         async (event) => {
           if (forceCloseInFlightRef.current || autoSwitcher.switching.current) {
-            showWarmupToast("Переключение аккаунта уже выполняется. Повторите, когда оно закончится.", true);
+            showWarmupToast(t("Переключение аккаунта уже выполняется. Повторите, когда оно закончится."), true);
             return;
           }
           autoSwitcher.cancelCheck();
@@ -744,10 +746,10 @@ function App() {
               setSwitchingId(accountId);
               await switchAccount(accountId);
               setPendingSwitchAccountId(null);
-              showWarmupToast("Аккаунт переключён из трея.");
+              showWarmupToast(t("Аккаунт переключён из трея."));
             } catch (err) {
               console.error("Failed to retry tray account switch:", err);
-              showWarmupToast(`Не удалось переключить: ${formatWarmupError(err)}`, true);
+              showWarmupToast(t("Не удалось переключить: {error}", { error: formatWarmupError(err) }), true);
             } finally {
               setSwitchingId(null);
             }
@@ -755,7 +757,7 @@ function App() {
           }
 
           showWarmupToast(
-            event.payload?.error || "Переключение аккаунта заблокировано.",
+            event.payload?.error || t("Переключение аккаунта заблокировано."),
             true
           );
         }
@@ -799,7 +801,7 @@ function App() {
         setCloseBehaviorPromptOpen(false);
       } catch (err) {
         console.error("Failed to complete close behavior:", err);
-        showWarmupToast(`Не удалось закрыть: ${formatWarmupError(err)}`, true);
+        showWarmupToast(t("Не удалось закрыть: {error}", { error: formatWarmupError(err) }), true);
       } finally {
         setIsCompletingCloseBehavior(false);
       }
@@ -812,7 +814,7 @@ function App() {
       writeAutoResumeSessions(enabled);
       setAutoResumeSessions(enabled);
     } catch (err) {
-      showWarmupToast(`Не удалось сохранить автопродолжение: ${formatWarmupError(err)}`, true);
+      showWarmupToast(t("Не удалось сохранить автопродолжение: {error}", { error: formatWarmupError(err) }), true);
     }
   };
 
@@ -832,12 +834,12 @@ function App() {
       try {
         desktopReopen.rememberSelection();
       } catch (err) {
-        showWarmupToast(`Не удалось сохранить настройку: ${formatWarmupError(err)}`, true);
+        showWarmupToast(t("Не удалось сохранить настройку: {error}", { error: formatWarmupError(err) }), true);
       }
       try {
         codexClose.rememberSelection();
       } catch (err) {
-        showWarmupToast(`Не удалось сохранить способ закрытия: ${formatWarmupError(err)}`, true);
+        showWarmupToast(t("Не удалось сохранить способ закрытия: {error}", { error: formatWarmupError(err) }), true);
       }
       closeStarted = true;
       const result = await closeCodexProcesses(shouldReopen, codexClose.forceClose);
@@ -853,15 +855,15 @@ function App() {
         accountId ? async () => {
           setSwitchingId(accountId);
           await switchAccount(accountId);
-          showWarmupToast(`Аккаунт переключён после ${codexClose.forceClose ? "принудительного закрытия" : "закрытия"} Codex.`);
+          showWarmupToast(codexClose.forceClose ? t("Аккаунт переключён после принудительного закрытия Codex.") : t("Аккаунт переключён после закрытия Codex."));
         } : null,
         async (token) => {
           try {
             await invokeBackend("reopen_closed_codex_desktop", { token });
             reopened = true;
-            showWarmupToast(accountId ? "Аккаунт переключён. Приложение Codex снова открыто." : "Приложение Codex снова открыто.");
+            showWarmupToast(accountId ? t("Аккаунт переключён. Приложение Codex снова открыто.") : t("Приложение Codex снова открыто."));
           } catch (err) {
-            showWarmupToast(`Codex закрыт${accountId ? ", аккаунт переключён" : ""}, но повторно открыть не удалось: ${formatWarmupError(err)}`, true);
+            showWarmupToast(accountId ? t("Codex закрыт, аккаунт переключён, но повторно открыть не удалось: {error}", { error: formatWarmupError(err) }) : t("Codex закрыт, но повторно открыть не удалось: {error}", { error: formatWarmupError(err) }), true);
           }
         },
       );
@@ -877,7 +879,7 @@ function App() {
         formatError: formatWarmupError,
       });
       if (shouldReopen && !result.reopenToken) {
-        showWarmupToast("Не удалось определить закрытое приложение для повторного открытия. Откройте Codex вручную.", true);
+        showWarmupToast(t("Не удалось определить закрытое приложение для повторного открытия. Откройте Codex вручную."), true);
       }
     } catch (err) {
       if (preparedRecoveryCount > 0) {
@@ -887,8 +889,8 @@ function App() {
       setForceCloseConfirmOpen(false);
       console.error("Failed to close Codex and switch account:", err);
       showWarmupToast(closeStarted
-        ? `Не удалось переключить после закрытия Codex: ${formatWarmupError(err)}`
-        : `Не удалось проверить запущенные диалоги, поэтому Codex оставлен открытым и аккаунт не переключён: ${formatWarmupError(err)}`, true);
+        ? t("Не удалось переключить после закрытия Codex: {error}", { error: formatWarmupError(err) })
+        : t("Не удалось проверить запущенные диалоги, поэтому Codex оставлен открытым и аккаунт не переключён: {error}", { error: formatWarmupError(err) }), true);
     } finally {
       setPendingSwitchAccountId(null);
       setSwitchingId(null);
@@ -903,7 +905,7 @@ function App() {
     blocked: () => forceCloseInFlightRef.current || switchingId !== null || forceCloseConfirmOpen || isSettingsOpen || isAddModalOpen || isChatTransferOpen || reloginAccount !== null || loading,
     switchAccount: async (target, sourceId, reopen) => {
       if (reopen) {
-        if (forceCloseInFlightRef.current) throw new Error("Уже выполняется другое закрытие или переключение");
+        if (forceCloseInFlightRef.current) throw new Error(t("Уже выполняется другое закрытие или переключение"));
         forceCloseInFlightRef.current = true;
         setIsCompletingForceClose(true);
         try {
@@ -933,8 +935,8 @@ function App() {
         setSwitchingId(target.id);
         try {
           const current = await invokeBackend<AccountInfo | null>("get_live_active_account_info");
-          if (current?.id !== sourceId) throw new Error("Активный аккаунт изменился до переключения");
-          if (!autoSwitchEnabledRef.current) throw new Error("Автопереключение было выключено");
+          if (current?.id !== sourceId) throw new Error(t("Активный аккаунт изменился до переключения"));
+          if (!autoSwitchEnabledRef.current) throw new Error(t("Автопереключение было выключено"));
           await switchAccount(target.id, sourceId);
         } finally { setSwitchingId(null); }
       }
@@ -947,7 +949,7 @@ function App() {
       autoSwitchEnabledRef.current = enabled;
       setAutoSwitchEnabled(enabled);
     } catch (error) {
-      showWarmupToast(`Не удалось сохранить автопереключение: ${formatWarmupError(error)}`, true);
+      showWarmupToast(t("Не удалось сохранить автопереключение: {error}", { error: formatWarmupError(error) }), true);
     }
   };
 
@@ -956,11 +958,11 @@ function App() {
       setWarmingUpId(accountId);
       await warmupAccount(accountId);
       markSuccessfulWarmup(accountId);
-      showWarmupToast(`Прогрев отправлен для ${accountName}`);
+      showWarmupToast(t("Прогрев отправлен для {name}", { name: accountName }));
     } catch (err) {
       console.error("Failed to warm up account:", err);
       showWarmupToast(
-        `Прогрев не удался для ${accountName}: ${formatWarmupError(err)}`,
+        t("Прогрев не удался для {name}: {error}", { name: accountName, error: formatWarmupError(err) }),
         true
       );
     } finally {
@@ -973,7 +975,7 @@ function App() {
       setIsWarmingAll(true);
       const summary = await warmupAllAccounts();
       if (summary.total_accounts === 0) {
-        showWarmupToast("Нет аккаунтов для прогрева", true);
+        showWarmupToast(t("Нет аккаунтов для прогрева"), true);
         return;
       }
 
@@ -987,17 +989,17 @@ function App() {
 
       if (summary.failed_account_ids.length === 0) {
         showWarmupToast(
-          `Прогрев отправлен для всех аккаунтов: ${summary.warmed_accounts}`
+          t("Прогрев отправлен для всех аккаунтов: {count}", { count: summary.warmed_accounts })
         );
       } else {
         showWarmupToast(
-          `Прогрето ${summary.warmed_accounts}/${summary.total_accounts}. Ошибок: ${summary.failed_account_ids.length}`,
+          t("Прогрето {warmed}/{total}. Ошибок: {failed}", { warmed: summary.warmed_accounts, total: summary.total_accounts, failed: summary.failed_account_ids.length }),
           true
         );
       }
     } catch (err) {
       console.error("Failed to warm up all accounts:", err);
-      showWarmupToast(`Прогрев всех аккаунтов не удался: ${formatWarmupError(err)}`, true);
+      showWarmupToast(t("Прогрев всех аккаунтов не удался: {error}", { error: formatWarmupError(err) }), true);
     } finally {
       setIsWarmingAll(false);
     }
@@ -1025,9 +1027,9 @@ function App() {
   const formatWindowDuration = (minutes: number | null | undefined): string => {
     if (!minutes || minutes <= 0) return "";
     if (minutes < 24 * 60) {
-      return `${Math.ceil(minutes / 60)} ч`;
+      return `${Math.ceil(minutes / 60)} ${t("ч")}`;
     }
-    return `${Math.ceil(minutes / (24 * 60))} д`;
+    return `${Math.ceil(minutes / (24 * 60))} ${t("д")}`;
   };
 
   const getAutoWarmupLabel = useCallback(
@@ -1036,33 +1038,33 @@ function App() {
       isEnabled: boolean,
       isRunning: boolean
     ) => {
-      if (isRunning) return "Прогрев...";
-      if (!isEnabled) return "выкл";
-      if (!usage || usage.error) return "вкл";
+      if (isRunning) return t("Прогрев...");
+      if (!isEnabled) return t("выкл");
+      if (!usage || usage.error) return t("вкл");
 
       const windowKind = getAutoWarmupWindowKind(usage);
       if (windowKind === "session" && isLimitFull(usage.secondary_used_percent)) {
         const weeklyDuration = formatWindowDuration(usage.secondary_window_minutes);
-        return weeklyDuration ? `Ожидание ${weeklyDuration}` : "Ожидание сброса";
+        return weeklyDuration ? t("Ожидание {duration}", { duration: weeklyDuration }) : t("Ожидание сброса");
       }
       if (windowKind === "session") {
-        return formatWindowDuration(usage.primary_window_minutes) || "5 ч";
+        return formatWindowDuration(usage.primary_window_minutes) || t("5 ч");
       }
       if (windowKind === "weekly") {
-        return formatWindowDuration(usage.secondary_window_minutes) || "7 д";
+        return formatWindowDuration(usage.secondary_window_minutes) || t("7 д");
       }
 
-      return "вкл";
+      return t("вкл");
     },
-    []
+    [lang]
   );
 
   const headerAutoWarmupLabel = useMemo(() => {
-    if (autoWarmupRunningIds.size > 0) return "Автопрогрев...";
+    if (autoWarmupRunningIds.size > 0) return t("Автопрогрев...");
     return autoWarmupAllEnabled || autoWarmupAccountIds.size > 0
-      ? "Авто: вкл"
-      : "Авто: выкл";
-  }, [autoWarmupAccountIds.size, autoWarmupAllEnabled, autoWarmupRunningIds]);
+      ? t("Авто: вкл")
+      : t("Авто: выкл");
+  }, [autoWarmupAccountIds.size, autoWarmupAllEnabled, autoWarmupRunningIds, lang]);
 
   const timedWarmupTargetsReady = useMemo(
     () =>
@@ -1100,13 +1102,13 @@ function App() {
 
         await warmupAccount(accountId);
         markSuccessfulWarmup(accountId, Date.now(), window);
-        const modeLabel = window.kind === "session" ? "5 ч" : "недельный";
-        showWarmupToast(`Автопрогрев ${modeLabel} отправлен для ${accountName}`);
+        const modeLabel = window.kind === "session" ? t("5 ч") : t("недельный");
+        showWarmupToast(t("Автопрогрев {mode} отправлен для {name}", { mode: modeLabel, name: accountName }));
       } catch (err) {
         console.error("Auto warm-up failed:", err);
         backOffAutoWarmupRetry(accountId);
         showWarmupToast(
-          `Автопрогрев не удался для ${accountName}: ${formatWarmupError(err)}`,
+          t("Автопрогрев не удался для {name}: {error}", { name: accountName, error: formatWarmupError(err) }),
           true
         );
       } finally {
@@ -1154,7 +1156,7 @@ function App() {
 
           if (payload.error) {
             showWarmupToast(
-              `Автопрогрев не удался для ${payload.accountName}: ${payload.error}`,
+              t("Автопрогрев не удался для {name}: {error}", { name: payload.accountName, error: payload.error }),
               true
             );
             return;
@@ -1164,8 +1166,8 @@ function App() {
           if (entry) {
             setAutoWarmupLedger((prev) => ({ ...prev, [payload.accountId]: entry }));
           }
-          const modeLabel = payload.kind === "session" ? "5 ч" : "недельный";
-          showWarmupToast(`Автопрогрев ${modeLabel} отправлен для ${payload.accountName}`);
+          const modeLabel = payload.kind === "session" ? t("5 ч") : t("недельный");
+          showWarmupToast(t("Автопрогрев {mode} отправлен для {name}", { mode: modeLabel, name: payload.accountName }));
           void refreshSingleUsage(payload.accountId).catch(() => {});
         }
       );
@@ -1240,10 +1242,10 @@ function App() {
 
       if (failed === 0) {
         showWarmupToast(
-          `Прогрев по таймеру отправлен для аккаунтов: ${warmed}`
+          t("Прогрев по таймеру отправлен для аккаунтов: {count}", { count: warmed })
         );
       } else {
-        showWarmupToast(`Прогрев по таймеру: успешно ${warmed}, ошибок ${failed}`, true);
+        showWarmupToast(t("Прогрев по таймеру: успешно {warmed}, ошибок {failed}", { warmed, failed }), true);
       }
     } finally {
       setTimedWarmupRunning(false);
@@ -1310,8 +1312,8 @@ function App() {
   }, []);
 
   const timedWarmupLabel = useMemo(() => {
-    if (timedWarmupRunning) return "Прогрев по таймеру...";
-    if (!timedWarmupEnabled || timedWarmupTimes.length === 0) return "Таймер: выкл";
+    if (timedWarmupRunning) return t("Прогрев по таймеру...");
+    if (!timedWarmupEnabled || timedWarmupTimes.length === 0) return t("Таймер: выкл");
 
     const now = new Date();
     const nowMinutes = now.getHours() * 60 + now.getMinutes();
@@ -1319,8 +1321,8 @@ function App() {
       const [hours, minutes] = time.split(":").map(Number);
       return hours * 60 + minutes > nowMinutes;
     });
-    return `Таймер: ${upcoming ?? timedWarmupTimes[0]}`;
-  }, [timedWarmupEnabled, timedWarmupRunning, timedWarmupTimes]);
+    return t("Таймер: {time}", { time: upcoming ?? timedWarmupTimes[0] });
+  }, [lang, timedWarmupEnabled, timedWarmupRunning, timedWarmupTimes]);
 
   const handleExportSlimText = async () => {
     setConfigModalMode("slim_export");
@@ -1333,12 +1335,12 @@ function App() {
       setIsExportingSlim(true);
       const payload = await exportAccountsSlimText();
       setConfigPayload(payload);
-      showWarmupToast(`Краткий текст экспортирован (аккаунтов: ${accounts.length}).`);
+      showWarmupToast(t("Краткий текст экспортирован (аккаунтов: {count}).", { count: accounts.length }));
     } catch (err) {
       console.error("Failed to export slim text:", err);
       const message = err instanceof Error ? err.message : String(err);
       setConfigModalError(message);
-      showWarmupToast("Не удалось экспортировать краткий текст", true);
+      showWarmupToast(t("Не удалось экспортировать краткий текст"), true);
     } finally {
       setIsExportingSlim(false);
     }
@@ -1354,7 +1356,7 @@ function App() {
 
   const handleImportSlimText = async () => {
     if (!configPayload.trim()) {
-      setConfigModalError("Сначала вставьте строку краткого текста.");
+      setConfigModalError(t("Сначала вставьте строку краткого текста."));
       return;
     }
 
@@ -1365,13 +1367,13 @@ function App() {
       setMaskedAccounts(new Set());
       setIsConfigModalOpen(false);
       showWarmupToast(
-        `Импортировано ${summary.imported_count}, пропущено ${summary.skipped_count} (всего ${summary.total_in_payload})`
+        t("Импортировано {imported}, пропущено {skipped} (всего {total})", { imported: summary.imported_count, skipped: summary.skipped_count, total: summary.total_in_payload })
       );
     } catch (err) {
       console.error("Failed to import slim text:", err);
       const message = err instanceof Error ? err.message : String(err);
       setConfigModalError(message);
-      showWarmupToast("Не удалось импортировать краткий текст", true);
+      showWarmupToast(t("Не удалось импортировать краткий текст"), true);
     } finally {
       setIsImportingSlim(false);
     }
@@ -1382,10 +1384,10 @@ function App() {
       setIsExportingFull(true);
       const exported = await exportFullBackupFile();
       if (!exported) return;
-      showWarmupToast("Полный зашифрованный файл экспортирован.");
+      showWarmupToast(t("Полный зашифрованный файл экспортирован."));
     } catch (err) {
       console.error("Failed to export full encrypted file:", err);
-      showWarmupToast("Не удалось выполнить полный экспорт", true);
+      showWarmupToast(t("Не удалось выполнить полный экспорт"), true);
     } finally {
       setIsExportingFull(false);
     }
@@ -1401,11 +1403,11 @@ function App() {
       const maskedIds = await loadMaskedAccountIds();
       setMaskedAccounts(new Set(maskedIds));
       showWarmupToast(
-        `Импортировано ${summary.imported_count}, пропущено ${summary.skipped_count} (всего ${summary.total_in_payload})`
+        t("Импортировано {imported}, пропущено {skipped} (всего {total})", { imported: summary.imported_count, skipped: summary.skipped_count, total: summary.total_in_payload })
       );
     } catch (err) {
       console.error("Failed to import full encrypted file:", err);
-      showWarmupToast("Не удалось выполнить полный импорт", true);
+      showWarmupToast(t("Не удалось выполнить полный импорт"), true);
     } finally {
       setIsImportingFull(false);
     }
@@ -1415,13 +1417,13 @@ function App() {
     try {
       setIsOpeningCodex(true);
       await invokeBackend("open_codex_app");
-      showWarmupToast("Приложение Codex открыто.");
+      showWarmupToast(t("Приложение Codex открыто."));
       setTimeout(() => {
         void checkProcesses();
       }, 1500);
     } catch (err) {
       console.error("Failed to open Codex app:", err);
-      showWarmupToast(`Не удалось открыть Codex: ${formatWarmupError(err)}`, true);
+      showWarmupToast(t("Не удалось открыть Codex: {error}", { error: formatWarmupError(err) }), true);
     } finally {
       setIsOpeningCodex(false);
     }
@@ -1435,8 +1437,8 @@ function App() {
     [accounts, pendingSwitchAccountId]
   );
   const closeConfirmLabel = pendingSwitchAccount
-    ? "Закрыть и переключить аккаунт"
-    : "Закрыть Codex";
+    ? t("Закрыть и переключить аккаунт")
+    : t("Закрыть Codex");
 
   const sortedOtherAccounts = useMemo(() => {
     const getResetDeadline = (resetAt: number | null | undefined) =>
@@ -1557,7 +1559,7 @@ function App() {
                   void getTauriWindow()?.minimize();
                 }}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-                title="Свернуть"
+                title={t("Свернуть")}
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                   <path d="M5 12h14" strokeWidth="2" strokeLinecap="round" />
@@ -1568,7 +1570,7 @@ function App() {
                   void getTauriWindow()?.toggleMaximize();
                 }}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100"
-                title={isWindowMaximized ? "Восстановить" : "Развернуть"}
+                title={isWindowMaximized ? t("Восстановить") : t("Развернуть")}
               >
                 {isWindowMaximized ? (
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
@@ -1586,7 +1588,7 @@ function App() {
                   void getTauriWindow()?.close();
                 }}
                 className="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 transition-colors hover:bg-red-500 hover:text-white dark:text-gray-400 dark:hover:bg-red-500 dark:hover:text-white"
-                title="Закрыть"
+                title={t("Закрыть")}
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor">
                   <path d="M6 6l12 12M18 6L6 18" strokeWidth="2" strokeLinecap="round" />
@@ -1618,8 +1620,8 @@ function App() {
                         ></span>
                         <span>
                           {hasRunningProcesses
-                            ? `Codex запущен: ${processInfo.count}`
-                            : "Codex не запущен"}
+                            ? t("Codex запущен: {count}", { count: processInfo.count })
+                            : t("Codex не запущен")}
                         </span>
                       </span>
                       {hasRunningProcesses && (
@@ -1630,9 +1632,9 @@ function App() {
                           }}
                           disabled={isForceClosingCodex || autoSwitcher.busy}
                           className="inline-flex items-center rounded-md border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700 transition-colors hover:bg-red-100 disabled:opacity-50 dark:border-red-800 dark:bg-red-900/20 dark:text-red-300 dark:hover:bg-red-900/30"
-                          title="Закрыть запущенные процессы Codex"
+                          title={t("Закрыть запущенные процессы Codex")}
                         >
-                          Закрыть
+                          {t("Закрыть")}
                         </button>
                       )}
                     </div>
@@ -1642,9 +1644,9 @@ function App() {
                       onClick={handleOpenCodexApp}
                       disabled={isOpeningCodex || isCompletingForceClose || switchingId !== null}
                       className="inline-flex items-center rounded-md border border-green-200 bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700 transition-colors hover:bg-green-100 disabled:opacity-50 dark:border-green-800 dark:bg-green-900/20 dark:text-green-300 dark:hover:bg-green-900/30"
-                      title="Открыть приложение Codex"
+                      title={t("Открыть приложение Codex")}
                     >
-                      {isOpeningCodex ? "Открытие..." : "Открыть Codex"}
+                      {isOpeningCodex ? t("Открытие...") : t("Открыть Codex")}
                     </button>
                   )}
                 </div>
@@ -1655,7 +1657,7 @@ function App() {
               <button
                 onClick={toggleMaskAll}
                 className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 text-gray-700 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 shrink-0"
-                title={allMasked ? "Показать имена и email всех аккаунтов" : "Скрыть имена и email всех аккаунтов"}
+                title={allMasked ? t("Показать имена и email всех аккаунтов") : t("Скрыть имена и email всех аккаунтов")}
               >
                 {allMasked ? (
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -1677,7 +1679,7 @@ function App() {
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 className="flex h-10 w-10 items-center justify-center rounded-lg bg-gray-100 text-gray-700 transition-colors hover:bg-gray-200 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700 shrink-0"
-                title={isRefreshing ? "Обновление использования всех аккаунтов" : "Обновить использование всех аккаунтов"}
+                title={isRefreshing ? t("Обновление использования всех аккаунтов") : t("Обновить использование всех аккаунтов")}
               >
                 <span className={isRefreshing ? "animate-spin inline-block" : ""}>↻</span>
               </button>
@@ -1689,7 +1691,7 @@ function App() {
                     ? "bg-amber-100 text-amber-500 dark:bg-amber-900/30 dark:text-amber-300"
                     : "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-300 dark:hover:bg-amber-900/40"
                 }`}
-                title={isWarmingAll ? "Прогрев всех аккаунтов" : "Прогреть все аккаунты"}
+                title={isWarmingAll ? t("Прогрев всех аккаунтов") : t("Прогреть все аккаунты")}
               >
                 <span className={isWarmingAll ? "animate-pulse" : ""}>⚡</span>
               </button>
@@ -1706,7 +1708,7 @@ function App() {
                       ? "bg-gray-900 text-white hover:bg-gray-800 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
                       : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
                   }`}
-                  title={isAccountSearchOpen ? "Скрыть поиск аккаунтов" : "Искать аккаунты"}
+                  title={isAccountSearchOpen ? t("Скрыть поиск аккаунтов") : t("Искать аккаунты")}
                 >
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                     <circle cx="11" cy="11" r="7" />
@@ -1726,7 +1728,7 @@ function App() {
                       ? "bg-gray-900 text-white hover:bg-gray-800 dark:bg-black dark:text-white dark:hover:bg-neutral-900"
                       : "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
                   }`}
-                  title="Меню"
+                  title={t("Меню")}
                 >
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor">
                     <circle cx="12" cy="5" r="1.6" />
@@ -1743,7 +1745,7 @@ function App() {
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      Настройки
+                      {t("Настройки")}
                     </button>
                     <button
                       onClick={() => {
@@ -1753,7 +1755,7 @@ function App() {
                       disabled={accounts.length === 0}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      <span>Автопрогрев</span>
+                      <span>{t("Автопрогрев")}</span>
                       <span
                         className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                           autoWarmupAllEnabled
@@ -1771,7 +1773,7 @@ function App() {
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      <span>Таймер</span>
+                      <span>{t("Таймер")}</span>
                       <span
                         className={`rounded-md px-1.5 py-0.5 text-[11px] font-medium ${
                           timedWarmupEnabled
@@ -1789,9 +1791,21 @@ function App() {
                       }}
                       className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      <span>Оформление</span>
+                      <span>{t("Оформление")}</span>
                       <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                        {themeMode === "dark" ? "☾ Тёмная" : "☀ Светлая"}
+                        {themeMode === "dark" ? `☾ ${t("Тёмная")}` : `☀ ${t("Светлая")}`}
+                      </span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsNavMenuOpen(false);
+                        setLang(lang === "ru" ? "en" : "ru");
+                      }}
+                      className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
+                    >
+                      <span>{t("Язык")}</span>
+                      <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                        {lang === "ru" ? t("Русский") : t("English")}
                       </span>
                     </button>
                   </div>
@@ -1799,7 +1813,7 @@ function App() {
                 {isTimedWarmupOpen && (
                   <div className="absolute right-0 z-20 mt-2 w-64 rounded-lg border border-gray-200 bg-white p-3 shadow-lg dark:border-gray-700 dark:bg-gray-900">
                     <label className="flex items-center justify-between text-sm font-medium text-gray-800 dark:text-gray-100">
-                      <span>Прогрев по таймеру</span>
+                      <span>{t("Прогрев по таймеру")}</span>
                       <input
                         type="checkbox"
                         checked={timedWarmupEnabled}
@@ -1810,7 +1824,7 @@ function App() {
                     <div className="mt-3 space-y-1">
                       {timedWarmupTimes.length === 0 ? (
                         <p className="text-xs italic text-gray-400 dark:text-gray-500">
-                          Время ещё не добавлено.
+                          {t("Время ещё не добавлено.")}
                         </p>
                       ) : (
                         timedWarmupTimes.map((time) => (
@@ -1824,7 +1838,7 @@ function App() {
                             <button
                               onClick={() => handleRemoveTimedWarmupTime(time)}
                               className="text-gray-400 transition-colors hover:text-red-500"
-                              title={`Удалить ${time}`}
+                              title={t("Удалить {time}", { time })}
                             >
                               ✕
                             </button>
@@ -1848,7 +1862,7 @@ function App() {
                         disabled={!timedWarmupDraft}
                         className="h-8 rounded-md bg-gray-900 px-3 text-xs font-semibold text-white transition-colors hover:bg-gray-800 disabled:opacity-50 dark:bg-black dark:hover:bg-neutral-900"
                       >
-                        Добавить
+                        {t("Добавить")}
                       </button>
                     </div>
                   </div>
@@ -1859,7 +1873,7 @@ function App() {
                   onClick={() => setIsActionsMenuOpen((prev) => !prev)}
                   className="h-10 px-4 py-2 text-sm font-medium rounded-lg bg-gray-900 text-white transition-colors hover:bg-gray-800 dark:bg-black dark:hover:bg-neutral-900 shrink-0 whitespace-nowrap"
                 >
-                  Аккаунт ▾
+                  {t("Аккаунт ▾")}
                 </button>
                 {isActionsMenuOpen && (
                   <div className="absolute right-0 z-50 mt-2 w-56 rounded-xl border border-gray-200 bg-white p-2 text-gray-700 shadow-xl dark:border-neutral-800 dark:bg-black dark:text-white">
@@ -1870,7 +1884,16 @@ function App() {
                       }}
                       className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      + Добавить аккаунт
+                      {t("+ Добавить аккаунт GPT")}
+                    </button>
+                    <button
+                      onClick={() => {
+                        setIsActionsMenuOpen(false);
+                        document.getElementById("grok-bot-accounts")?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                      className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
+                    >
+                      {t("+ Добавить аккаунт Grok Bot")}
                     </button>
                     <button
                       onClick={() => {
@@ -1879,7 +1902,7 @@ function App() {
                       }}
                       className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      Перенести чат
+                      {t("Перенести чат")}
                     </button>
                     <button
                       onClick={() => {
@@ -1889,7 +1912,7 @@ function App() {
                       disabled={isExportingSlim}
                       className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      {isExportingSlim ? "Экспорт..." : "Экспорт краткого текста"}
+                      {isExportingSlim ? t("Экспорт...") : t("Экспорт краткого текста")}
                     </button>
                     <button
                       onClick={() => {
@@ -1899,7 +1922,7 @@ function App() {
                       disabled={isImportingSlim}
                       className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      {isImportingSlim ? "Импорт..." : "Импорт краткого текста"}
+                      {isImportingSlim ? t("Импорт...") : t("Импорт краткого текста")}
                     </button>
                     <button
                       onClick={() => {
@@ -1909,7 +1932,7 @@ function App() {
                       disabled={isExportingFull}
                       className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      {isExportingFull ? "Экспорт..." : "Экспорт полного зашифрованного файла"}
+                      {isExportingFull ? t("Экспорт...") : t("Экспорт полного зашифрованного файла")}
                     </button>
                     <button
                       onClick={() => {
@@ -1919,7 +1942,7 @@ function App() {
                       disabled={isImportingFull}
                       className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-100 disabled:opacity-50 dark:text-white dark:hover:bg-neutral-900"
                     >
-                      {isImportingFull ? "Импорт..." : "Импорт полного зашифрованного файла"}
+                      {isImportingFull ? t("Импорт...") : t("Импорт полного зашифрованного файла")}
                     </button>
                   </div>
                 )}
@@ -1932,10 +1955,10 @@ function App() {
       {/* Main Content */}
       <main className="max-w-5xl mx-auto px-6 pt-4 pb-8">
         {autoSwitchEnabled && (
-          <section aria-label="Автоматическое переключение аккаунтов" className="mb-4 rounded-xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-700 dark:bg-gray-900">
+          <section aria-label={t("Автоматическое переключение аккаунтов")} className="mb-4 rounded-xl border border-gray-200 bg-white p-4 text-sm dark:border-gray-700 dark:bg-gray-900">
             <div className="flex justify-between gap-4">
-              <h2 className="font-semibold">Автоматическое переключение аккаунтов</h2>
-              <button onClick={() => saveAutoSwitchEnabled(false)} className="underline">Выключить автопереключение</button>
+              <h2 className="font-semibold">{t("Автоматическое переключение аккаунтов")}</h2>
+              <button onClick={() => saveAutoSwitchEnabled(false)} className="underline">{t("Выключить автопереключение")}</button>
             </div>
             <p role="status" className="mt-2 text-gray-600 dark:text-gray-300">{autoSwitcher.status}</p>
           </section>
@@ -1946,11 +1969,11 @@ function App() {
         {loading && accounts.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20">
             <div className="animate-spin h-10 w-10 border-2 border-gray-900 dark:border-gray-100 border-t-transparent rounded-full mb-4"></div>
-            <p className="text-gray-500 dark:text-gray-400">Загрузка аккаунтов...</p>
+            <p className="text-gray-500 dark:text-gray-400">{t("Загрузка аккаунтов...")}</p>
           </div>
         ) : error ? (
           <div className="text-center py-20">
-            <div className="text-red-600 dark:text-red-300 mb-2">Не удалось загрузить аккаунты</div>
+            <div className="text-red-600 dark:text-red-300 mb-2">{t("Не удалось загрузить аккаунты")}</div>
             <p className="text-sm text-gray-500 dark:text-gray-400">{error}</p>
           </div>
         ) : accounts.length === 0 ? (
@@ -1959,16 +1982,16 @@ function App() {
               <span className="text-3xl">👤</span>
             </div>
             <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
-              Аккаунтов пока нет
+              {t("Аккаунтов пока нет")}
             </h2>
             <p className="text-gray-500 dark:text-gray-400 mb-6">
-              Добавьте первый аккаунт Codex, чтобы начать
+              {t("Добавьте первый аккаунт Codex, чтобы начать")}
             </p>
             <button
               onClick={() => setIsAddModalOpen(true)}
               className="px-6 py-3 text-sm font-medium rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-gray-100 dark:hover:bg-gray-200 text-white dark:text-gray-900 transition-colors"
             >
-              Добавить аккаунт
+              {t("Добавить аккаунт")}
             </button>
           </div>
         ) : (
@@ -1976,10 +1999,10 @@ function App() {
             {hasNoMatchingAccounts && (
               <div className="rounded-2xl border border-dashed border-gray-300 px-6 py-12 text-center dark:border-gray-700">
                 <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-                  Нет подходящих аккаунтов
+                  {t("Нет подходящих аккаунтов")}
                 </h2>
                 <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                  Попробуйте другое имя аккаунта или email.
+                  {t("Попробуйте другое имя аккаунта или email.")}
                 </p>
               </div>
             )}
@@ -2003,8 +2026,8 @@ function App() {
                   type="search"
                   value={accountSearchQuery}
                   onChange={(event) => setAccountSearchQuery(event.target.value)}
-                  placeholder="Поиск аккаунтов по имени или email"
-                  aria-label="Поиск аккаунтов"
+                  placeholder={t("Поиск аккаунтов по имени или email")}
+                  aria-label={t("Поиск аккаунтов")}
                   autoFocus
                   className="w-full rounded-xl border border-gray-300 bg-white py-2.5 pl-10 pr-10 text-sm text-gray-900 shadow-sm transition-colors placeholder:text-gray-400 focus:border-gray-400 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100 dark:placeholder:text-gray-500 dark:focus:border-gray-600 dark:focus:ring-gray-800"
                 />
@@ -2012,7 +2035,7 @@ function App() {
                   <button
                     type="button"
                     onClick={() => setAccountSearchQuery("")}
-                    aria-label="Очистить поиск аккаунтов"
+                    aria-label={t("Очистить поиск аккаунтов")}
                     className="absolute inset-y-0 right-2 flex items-center px-2 text-gray-400 transition-colors hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-200"
                   >
                     <svg
@@ -2035,7 +2058,7 @@ function App() {
               matchesAccountSearch(activeAccount, normalizedAccountSearchQuery) && (
                 <section>
                   <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-4">
-                    Активный аккаунт
+                    {t("Активный аккаунт")}
                   </h2>
                   <AccountCard
                     account={activeAccount}
@@ -2078,15 +2101,15 @@ function App() {
               <section>
                 <div className="flex items-center justify-between gap-3 mb-4">
                   <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
-                    Другие аккаунты ({
-                      normalizedAccountSearchQuery
-                        ? `${visibleOtherAccounts.length} из ${otherAccounts.length}`
-                        : otherAccounts.length
-                    })
+                    {t("Другие аккаунты ({count})", {
+                      count: normalizedAccountSearchQuery
+                        ? t("{visible} из {total}", { visible: visibleOtherAccounts.length, total: otherAccounts.length })
+                        : otherAccounts.length,
+                    })}
                   </h2>
                   <div className="flex items-center gap-2">
                     <label htmlFor="other-accounts-sort" className="text-xs text-gray-500 dark:text-gray-400">
-                      Сортировка
+                      {t("Сортировка")}
                     </label>
                     <div className="relative">
                       <select
@@ -2105,19 +2128,19 @@ function App() {
                         }
                         className="appearance-none font-sans text-xs sm:text-sm font-medium pl-3 pr-9 py-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-gradient-to-b from-white to-gray-50 dark:from-gray-900 dark:to-gray-800 text-gray-700 dark:text-gray-200 shadow-sm hover:border-gray-400 dark:hover:border-gray-600 hover:shadow focus:outline-none focus:ring-2 focus:ring-gray-300 dark:focus:ring-gray-600 focus:border-gray-400 dark:focus:border-gray-600 transition-all"
                       >
-                        <option value="deadline_asc">Сброс: сначала ближайшие</option>
-                        <option value="deadline_desc">Сброс: сначала поздние</option>
+                        <option value="deadline_asc">{t("Сброс: сначала ближайшие")}</option>
+                        <option value="deadline_desc">{t("Сброс: сначала поздние")}</option>
                         <option value="remaining_desc">
-                          Остаток %: от большего к меньшему
+                          {t("Остаток %: от большего к меньшему")}
                         </option>
                         <option value="remaining_asc">
-                          Остаток %: от меньшего к большему
+                          {t("Остаток %: от меньшего к большему")}
                         </option>
                         <option value="subscription_asc">
-                          Срок: сначала ближайшие
+                          {t("Срок: сначала ближайшие")}
                         </option>
                         <option value="subscription_desc">
-                          Срок: сначала поздние
+                          {t("Срок: сначала поздние")}
                         </option>
                       </select>
                       <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-gray-500 dark:text-gray-400">
@@ -2174,12 +2197,13 @@ function App() {
             )}
           </div>
         )}
+        <GrokBotPanel />
       </main>
 
       {/* Refresh Success Toast */}
       {refreshSuccess && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-3 bg-green-600 text-white rounded-lg shadow-lg text-sm flex items-center gap-2">
-          <span>✓</span> Использование успешно обновлено
+          <span>✓</span> {t("Использование успешно обновлено")}
         </div>
       )}
 
@@ -2199,7 +2223,7 @@ function App() {
       {/* Delete Confirmation Toast */}
       {deleteConfirmId && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 px-4 py-3 bg-red-600 text-white rounded-lg shadow-lg text-sm">
-          Нажмите удаление ещё раз, чтобы подтвердить
+          {t("Нажмите удаление ещё раз, чтобы подтвердить")}
         </div>
       )}
 
@@ -2229,40 +2253,45 @@ function App() {
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl w-full max-w-md max-h-[calc(100dvh-2rem)] flex flex-col mx-4 shadow-xl">
             <div className="p-5 border-b border-gray-100 dark:border-gray-800">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                Закрыть запущенные процессы Codex?
+                {t("Закрыть запущенные процессы Codex?")}
               </h2>
             </div>
             <div className="p-5 space-y-3 overflow-y-auto">
               <p className="text-sm text-gray-600 dark:text-gray-300">
-                Будет {codexClose.forceClose ? "принудительно закрыто" : "закрыто"} процессов Codex: {processInfo?.count ?? 0}.
-                Сейчас они блокируют переключение аккаунта.
+                {codexClose.forceClose
+                  ? t("Будет принудительно закрыто процессов Codex: {count}.", { count: processInfo?.count ?? 0 })
+                  : t("Будет закрыто процессов Codex: {count}.", { count: processInfo?.count ?? 0 })}
+                {" "}
+                {t("Сейчас они блокируют переключение аккаунта.")}
               </p>
               <div className="space-y-2 rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-800">
                 {codexClose.preference !== "ask" ? (
                   <p className="text-sm text-gray-500 dark:text-gray-400">
-                    Codex будет {codexClose.forceClose ? "принудительно закрыт" : "закрыт обычным способом"}. Это можно изменить в настройках.
+                    {codexClose.forceClose
+                      ? t("Codex будет принудительно закрыт. Это можно изменить в настройках.")
+                      : t("Codex будет закрыт обычным способом. Это можно изменить в настройках.")}
                   </p>
                 ) : (
                   <>
                     <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                       <input type="checkbox" checked={codexClose.forceClose} onChange={(event) => codexClose.setForceClose(event.target.checked)} disabled={isForceClosingCodex || autoSwitcher.busy} className="h-4 w-4 accent-red-600" />
-                      Принудительно закрыть Codex
+                      {t("Принудительно закрыть Codex")}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                       <input type="checkbox" checked={codexClose.remember} onChange={(event) => codexClose.setRemember(event.target.checked)} disabled={isForceClosingCodex || autoSwitcher.busy} className="h-4 w-4 accent-orange-600" />
-                      Запомнить этот выбор
+                      {t("Запомнить этот выбор")}
                     </label>
                     <p className="text-xs text-gray-500 dark:text-gray-400">
                       {codexClose.forceClose
-                        ? "Codex остановится сразу. Несохранённая работа может пропасть."
-                        : "Codex получит обычный запрос на выход, чтобы завершить очистку."}
+                        ? t("Codex остановится сразу. Несохранённая работа может пропасть.")
+                        : t("Codex получит обычный запрос на выход, чтобы завершить очистку.")}
                     </p>
                   </>
                 )}
               </div>
               {pendingSwitchAccount && (
                 <p className="text-sm text-gray-600 dark:text-gray-300">
-                  После закрытия Codex программа переключится на{" "}
+                  {t("После закрытия Codex программа переключится на")}{" "}
                   <span className="font-medium text-gray-900 dark:text-gray-100">
                     {pendingSwitchAccount.name}
                   </span>
@@ -2271,28 +2300,28 @@ function App() {
               )}
               <div className="space-y-2 rounded-lg bg-gray-50 dark:bg-gray-800 p-3">
                 {desktopReopen.checking ? (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Проверка приложения для повторного открытия...</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{t("Проверка приложения для повторного открытия...")}</p>
                 ) : desktopReopen.available && desktopReopen.preference !== "ask" ? (
                   <p className="text-sm text-gray-500 dark:text-gray-400">
                     {desktopReopen.preference === "always"
-                      ? "Приложение Codex откроется снова автоматически."
-                      : "Приложение Codex останется закрытым."}{" "}
-                    Это можно изменить в настройках.
+                      ? t("Приложение Codex откроется снова автоматически.")
+                      : t("Приложение Codex останется закрытым.")}{" "}
+                    {t("Это можно изменить в настройках.")}
                   </p>
                 ) : desktopReopen.available ? (
                   <>
                     <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                       <input type="checkbox" checked={desktopReopen.reopen} onChange={(event) => desktopReopen.setReopen(event.target.checked)} disabled={isForceClosingCodex || autoSwitcher.busy} className="h-4 w-4 accent-orange-600" />
-                      Снова открыть приложение Codex после закрытия
+                      {t("Снова открыть приложение Codex после закрытия")}
                     </label>
                     <label className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
                       <input type="checkbox" checked={desktopReopen.remember} onChange={(event) => desktopReopen.setRemember(event.target.checked)} disabled={isForceClosingCodex || autoSwitcher.busy} className="h-4 w-4 accent-orange-600" />
-                      Запомнить этот выбор
+                      {t("Запомнить этот выбор")}
                     </label>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Это можно изменить позже в настройках. Сессии терминала и IDE не откроются снова.</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">{t("Это можно изменить позже в настройках. Сессии терминала и IDE не откроются снова.")}</p>
                   </>
                 ) : (
-                  <p className="text-sm text-gray-500 dark:text-gray-400">Не найдено поддерживаемое приложение для повторного открытия. Codex будет только закрыт.</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">{t("Не найдено поддерживаемое приложение для повторного открытия. Codex будет только закрыт.")}</p>
                 )}
               </div>
               {pendingSwitchAccount && (
@@ -2305,21 +2334,21 @@ function App() {
                       disabled={isCompletingForceClose || desktopReopen.checking || !desktopReopen.available || !desktopReopen.reopen}
                       className="mt-0.5 h-4 w-4 shrink-0 accent-orange-600 disabled:opacity-50"
                     />
-                    Автоматически продолжать прерванные диалоги после переключения
+                    {t("Автоматически продолжать прерванные диалоги после переключения")}
                   </label>
                   <p className="text-xs text-gray-500 dark:text-gray-400">
                     {desktopReopen.checking
-                      ? "Проверка, можно ли снова открыть приложение Codex…"
+                      ? t("Проверка, можно ли снова открыть приложение Codex…")
                       : !desktopReopen.available
-                        ? "Для этого нужно поддерживаемое приложение Codex."
+                        ? t("Для этого нужно поддерживаемое приложение Codex.")
                         : !desktopReopen.reopen
-                          ? "Включите повторное открытие приложения, чтобы автоматически продолжать диалоги. Это можно изменить в настройках."
-                          : "Продолжать чаты, остановленные из-за лимита, а на macOS и Windows — чаты, прерванные перезапуском. Эта настройка сохраняется."}
+                          ? t("Включите повторное открытие приложения, чтобы автоматически продолжать диалоги. Это можно изменить в настройках.")
+                          : t("Продолжать чаты, остановленные из-за лимита, а на macOS и Windows — чаты, прерванные перезапуском. Эта настройка сохраняется.")}
                   </p>
                 </div>
               )}
               {codexClose.forceClose && (
-                <p className="text-sm text-red-600 dark:text-red-300">Несохранённая работа в Codex может пропасть.</p>
+                <p className="text-sm text-red-600 dark:text-red-300">{t("Несохранённая работа в Codex может пропасть.")}</p>
               )}
             </div>
             <div className="flex shrink-0 justify-end gap-3 p-5 border-t border-gray-100 dark:border-gray-800">
@@ -2331,7 +2360,7 @@ function App() {
                 disabled={isForceClosingCodex || autoSwitcher.busy}
                 className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
               >
-                Отмена
+                {t("Отмена")}
               </button>
               <button
                 onClick={() => {
@@ -2341,7 +2370,7 @@ function App() {
                 className={`px-4 py-2.5 text-sm font-medium rounded-lg text-white transition-colors disabled:opacity-50 ${codexClose.forceClose ? "bg-red-600 hover:bg-red-700" : "bg-orange-600 hover:bg-orange-700"}`}
               >
                 {isForceClosingCodex
-                  ? (codexClose.forceClose ? "Принудительное закрытие..." : "Закрытие...")
+                  ? (codexClose.forceClose ? t("Принудительное закрытие...") : t("Закрытие..."))
                   : closeConfirmLabel}
               </button>
             </div>
@@ -2354,15 +2383,15 @@ function App() {
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl w-full max-w-md mx-4 shadow-xl">
             <div className="p-5 border-b border-gray-100 dark:border-gray-800">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                Оставить Codex Switcher в Dock?
+                {t("Оставить Codex Switcher в Dock?")}
               </h2>
             </div>
             <div className="p-5 space-y-4">
               <p className="text-sm text-gray-600 dark:text-gray-300">
-                После закрытия окна Codex Switcher может остаться в Dock или только в строке меню.
+                {t("После закрытия окна Codex Switcher может остаться в Dock или только в строке меню.")}
               </p>
               <p className="text-sm text-gray-600 dark:text-gray-300">
-                Это всегда можно изменить позже во всплывающем меню трея.
+                {t("Это всегда можно изменить позже во всплывающем меню трея.")}
               </p>
               <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-200">
                 <input
@@ -2371,7 +2400,7 @@ function App() {
                   onChange={(event) => setCloseBehaviorDontAskAgain(event.target.checked)}
                   className="h-4 w-4 accent-gray-900 dark:accent-gray-100"
                 />
-                <span>Больше не спрашивать</span>
+                <span>{t("Больше не спрашивать")}</span>
               </label>
             </div>
             <div className="flex flex-col gap-2 p-5 border-t border-gray-100 dark:border-gray-800 sm:flex-row sm:justify-end">
@@ -2380,21 +2409,21 @@ function App() {
                 disabled={isCompletingCloseBehavior}
                 className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
               >
-                Отмена
+                {t("Отмена")}
               </button>
               <button
                 onClick={() => void handleCloseBehaviorChoice("show_in_dock")}
                 disabled={isCompletingCloseBehavior}
                 className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-colors disabled:opacity-50"
               >
-                Оставить в Dock
+                {t("Оставить в Dock")}
               </button>
               <button
                 onClick={() => void handleCloseBehaviorChoice("menu_bar_only")}
                 disabled={isCompletingCloseBehavior}
                 className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-gray-100 dark:hover:bg-gray-200 text-white dark:text-gray-900 transition-colors disabled:opacity-50"
               >
-                Только строка меню
+                {t("Только строка меню")}
               </button>
             </div>
           </div>
@@ -2420,7 +2449,7 @@ function App() {
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl w-full max-w-2xl mx-4 shadow-xl">
             <div className="flex items-center justify-between p-5 border-b border-gray-100 dark:border-gray-800">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                {configModalMode === "slim_export" ? "Экспорт краткого текста" : "Импорт краткого текста"}
+                {configModalMode === "slim_export" ? t("Экспорт краткого текста") : t("Импорт краткого текста")}
               </h2>
               <button
                 onClick={() => setIsConfigModalOpen(false)}
@@ -2432,11 +2461,11 @@ function App() {
             <div className="p-5 space-y-4">
               {configModalMode === "slim_import" ? (
                 <p className="text-sm text-amber-700 dark:text-amber-200 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-lg px-3 py-2">
-                  Существующие аккаунты сохраняются. Импортируются только отсутствующие.
+                  {t("Существующие аккаунты сохраняются. Импортируются только отсутствующие.")}
                 </p>
               ) : (
                 <p className="text-sm text-gray-500 dark:text-gray-400">
-                  Эта краткая строка содержит секреты аккаунтов. Храните её в тайне.
+                  {t("Эта краткая строка содержит секреты аккаунтов. Храните её в тайне.")}
                 </p>
               )}
               <textarea
@@ -2446,9 +2475,9 @@ function App() {
                 placeholder={
                   configModalMode === "slim_export"
                     ? isExportingSlim
-                      ? "Создание..."
-                      : "Здесь появится строка экспорта"
-                    : "Вставьте строку конфигурации"
+                      ? t("Создание...")
+                      : t("Здесь появится строка экспорта")
+                    : t("Вставьте строку конфигурации")
                 }
                 className="w-full h-48 px-4 py-3 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:border-gray-400 dark:focus:border-gray-500 focus:ring-1 focus:ring-gray-400 dark:focus:ring-gray-500 font-mono"
               />
@@ -2463,7 +2492,7 @@ function App() {
                 onClick={() => setIsConfigModalOpen(false)}
                 className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 transition-colors"
               >
-                Закрыть
+                {t("Закрыть")}
               </button>
               {configModalMode === "slim_export" ? (
                 <button
@@ -2474,13 +2503,13 @@ function App() {
                       setConfigCopied(true);
                       setTimeout(() => setConfigCopied(false), 1500);
                     } catch {
-                      setConfigModalError("Буфер обмена недоступен. Скопируйте вручную.");
+                      setConfigModalError(t("Буфер обмена недоступен. Скопируйте вручную."));
                     }
                   }}
                   disabled={!configPayload || isExportingSlim}
                   className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-gray-100 dark:hover:bg-gray-200 text-white dark:text-gray-900 transition-colors disabled:opacity-50"
                 >
-                  {configCopied ? "Скопировано" : "Копировать строку"}
+                  {configCopied ? t("Скопировано") : t("Копировать строку")}
                 </button>
               ) : (
                 <button
@@ -2488,7 +2517,7 @@ function App() {
                   disabled={isImportingSlim}
                   className="px-4 py-2.5 text-sm font-medium rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-gray-100 dark:hover:bg-gray-200 text-white dark:text-gray-900 transition-colors disabled:opacity-50"
                 >
-                  {isImportingSlim ? "Импорт..." : "Импортировать отсутствующие аккаунты"}
+                  {isImportingSlim ? t("Импорт...") : t("Импортировать отсутствующие аккаунты")}
                 </button>
               )}
             </div>

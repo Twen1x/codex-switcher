@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AccountInfo } from "../types";
 import { invokeBackend, isTauriRuntime } from "../lib/platform";
 import { AUTO_SWITCH_COOLDOWN_MS, AUTO_SWITCH_INTERVAL_MS, checkQuotaAutoSwitch } from "../lib/quotaAutoSwitch";
+import { t } from "../lib/i18n";
 
 export function useQuotaAutoSwitch(options: {
   enabled: boolean;
@@ -16,7 +17,7 @@ export function useQuotaAutoSwitch(options: {
   const cancelRequested = useRef(false);
   const nextAttempt = useRef(0);
   const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("Лимит отслеживается, пока запущен Codex Switcher.");
+  const [status, setStatus] = useState(t("Лимит отслеживается, пока запущен Codex Switcher."));
 
   // Synchronous: a manual choice must win before React re-renders `blocked`.
   const cancelCheck = () => {
@@ -31,7 +32,7 @@ export function useQuotaAutoSwitch(options: {
       if (disposed || !latest.current.enabled || inFlight.current || latest.current.blocked() || Date.now() < nextAttempt.current) return;
       inFlight.current = true;
       cancelRequested.current = false;
-      setStatus("Проверка лимита аккаунта…");
+      setStatus(t("Проверка лимита аккаунта…"));
       try {
         const result = await checkQuotaAutoSwitch({
           invoke: async <T,>(command: string, args?: Record<string, unknown>) => {
@@ -40,7 +41,7 @@ export function useQuotaAutoSwitch(options: {
             try {
               return await Promise.race([
                 invokeBackend<T>(command, args),
-                new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("Истекло время проверки лимита")), 15_000); }),
+                new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(t("Истекло время проверки лимита"))), 15_000); }),
               ]);
             } finally { if (timer) clearTimeout(timer); }
           },
@@ -48,14 +49,14 @@ export function useQuotaAutoSwitch(options: {
           switchAccount: async (...args) => {
             switching.current = true;
             setBusy(true);
-            setStatus("Лимит исчерпан. Переключение аккаунта…");
+            setStatus(t("Лимит исчерпан. Переключение аккаунта…"));
             await latest.current.switchAccount(...args);
           },
         });
         setStatus(result.message);
         if (result.switched) nextAttempt.current = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
       } catch (error) {
-        setStatus(`Автопереключение приостановлено: ${String(error)}. Повтор через пять минут.`);
+        setStatus(t("Автопереключение приостановлено: {error}. Повтор через пять минут.", { error: String(error) }));
         nextAttempt.current = Date.now() + AUTO_SWITCH_COOLDOWN_MS;
       } finally {
         inFlight.current = false;

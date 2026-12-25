@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { AccountInfo } from "../types";
 import { invokeBackend } from "../lib/platform";
+import { dateLocale, t, useLang } from "../lib/i18n";
 
 interface CodexChat {
   id: string;
@@ -29,7 +30,7 @@ interface ChatTransferModalProps {
 
 function formatUpdatedAt(timestamp: number | null): string {
   if (!timestamp) return "";
-  return new Intl.DateTimeFormat("ru-RU", {
+  return new Intl.DateTimeFormat(dateLocale(), {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -48,6 +49,7 @@ export function ChatTransferModal({
   codexRunning,
   onClose,
 }: ChatTransferModalProps) {
+  useLang();
   const [chats, setChats] = useState<CodexChat[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -104,7 +106,7 @@ export function ChatTransferModal({
         targetAccountId,
       });
       setResult(
-        `Чат перенесён на ${transferred.target_label}. Обновлено записей: ${transferred.updated_threads}, файлов: ${transferred.updated_files}.`
+        t("Чат перенесён на {target}. Обновлено записей: {threads}, файлов: {files}.", { target: transferred.target_label, threads: transferred.updated_threads, files: transferred.updated_files })
       );
       const items = await invokeBackend<CodexChat[]>("list_codex_chats");
       setChats(items);
@@ -120,30 +122,30 @@ export function ChatTransferModal({
       <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl bg-white p-5 shadow-xl dark:bg-gray-900">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Перенос чата Codex</h2>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{t("Перенос чата Codex")}</h2>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-              Переносится локальный чат Codex. Чаты сайта ChatGPT сюда не входят.
+              {t("Переносится локальный чат Codex. Чаты сайта ChatGPT сюда не входят.")}
             </p>
           </div>
           <button
             onClick={onClose}
             className="rounded-lg px-2 py-1 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
           >
-            Закрыть
+            {t("Закрыть")}
           </button>
         </div>
 
         {codexRunning && (
           <div className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-            Codex сейчас запущен. Список можно смотреть, а перенос станет доступен после закрытия Codex.
+            {t("Codex сейчас запущен. Список можно смотреть, а перенос станет доступен после закрытия Codex.")}
           </div>
         )}
 
         <div className="min-h-0 flex-1 overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700">
           {loading ? (
-            <div className="px-3 py-6 text-sm text-gray-500">Загрузка чатов...</div>
+            <div className="px-3 py-6 text-sm text-gray-500">{t("Загрузка чатов...")}</div>
           ) : chats.length === 0 ? (
-            <div className="px-3 py-6 text-sm text-gray-500">Локальные чаты Codex не найдены</div>
+            <div className="px-3 py-6 text-sm text-gray-500">{t("Локальные чаты Codex не найдены")}</div>
           ) : (
             chats.map((chat) => (
               <button
@@ -157,7 +159,7 @@ export function ChatTransferModal({
               >
                 <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{chat.title}</div>
                 <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  {chat.account_label ?? "Аккаунт не из Switcher"}
+                  {chat.account_label ?? t("Аккаунт не из Switcher")}
                   {chat.updated_at ? ` · ${formatUpdatedAt(chat.updated_at)}` : ""}
                   {chat.cwd ? ` · ${cleanCwd(chat.cwd)}` : ""}
                 </div>
@@ -174,7 +176,7 @@ export function ChatTransferModal({
             className="h-10 min-w-56 flex-1 rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-600 dark:bg-gray-800"
           >
             {targetOptions.length === 0 ? (
-              <option value="">Нет другого аккаунта</option>
+              <option value="">{t("Нет другого аккаунта")}</option>
             ) : (
               targetOptions.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -188,7 +190,7 @@ export function ChatTransferModal({
             disabled={!selected || !targetAccountId || transferring || codexRunning}
             className="h-10 rounded-lg bg-gray-900 px-4 text-sm font-medium text-white disabled:opacity-50 dark:bg-black"
           >
-            {transferring ? "Перенос..." : "Перенести"}
+            {transferring ? t("Перенос...") : t("Перенести")}
           </button>
         </div>
 

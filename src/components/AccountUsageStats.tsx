@@ -6,6 +6,7 @@ import type {
   UsageInfo,
 } from "../types";
 import { invokeBackend } from "../lib/platform";
+import { dateLocale, t, useLang } from "../lib/i18n";
 
 interface AccountUsageStatsProps {
   accountId: string;
@@ -19,7 +20,7 @@ function emptyStats(accountId: string, error: string): AccountUsageStatsInfo {
   return {
     account_id: accountId,
     available: false,
-    source: "Статистика Codex через сервер ChatGPT",
+    source: t("Статистика Codex через сервер ChatGPT"),
     generated_at: null,
     stats_as_of: null,
     summary: {
@@ -65,17 +66,17 @@ function formatPercent(value: number | null | undefined): string {
 
 function formatDuration(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return "--";
-  if (seconds < 60) return `${seconds} с`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} мин`;
+  if (seconds < 60) return `${seconds} ${t("с")}`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} ${t("мин")}`;
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  return minutes > 0 ? `${hours} ч ${minutes} мин` : `${hours} ч`;
+  return minutes > 0 ? `${hours} ${t("ч")} ${minutes} ${t("мин")}` : `${hours} ${t("ч")}`;
 }
 
 function formatDateLabel(date: string): string {
   const parsed = new Date(`${date}T12:00:00`);
   if (Number.isNaN(parsed.getTime())) return date;
-  return new Intl.DateTimeFormat("ru-RU", { month: "short", day: "numeric" }).format(parsed);
+  return new Intl.DateTimeFormat(dateLocale(), { month: "short", day: "numeric" }).format(parsed);
 }
 
 function formatGeneratedAt(value: string | null): string {
@@ -83,10 +84,10 @@ function formatGeneratedAt(value: string | null): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   const diff = Date.now() - date.getTime();
-  if (diff < 60_000) return "только что";
-  if (diff < 60 * 60_000) return `${Math.floor(diff / 60_000)} мин назад`;
-  if (diff < 24 * 60 * 60_000) return `${Math.floor(diff / (60 * 60_000))} ч назад`;
-  return new Intl.DateTimeFormat("ru-RU", { month: "short", day: "numeric" }).format(date);
+  if (diff < 60_000) return t("только что");
+  if (diff < 60 * 60_000) return t("{count} мин назад", { count: Math.floor(diff / 60_000) });
+  if (diff < 24 * 60 * 60_000) return t("{count} ч назад", { count: Math.floor(diff / (60 * 60_000)) });
+  return new Intl.DateTimeFormat(dateLocale(), { month: "short", day: "numeric" }).format(date);
 }
 
 function dayKey(offset: number): string {
@@ -106,10 +107,10 @@ function sumDays(daily: AccountDailyUsage[], days: number): number {
 type ActivityRange = 30 | 90 | 180 | "all";
 
 const ACTIVITY_RANGE_OPTIONS: { value: ActivityRange; label: string }[] = [
-  { value: 30, label: "30 д" },
-  { value: 90, label: "3 мес" },
-  { value: 180, label: "6 мес" },
-  { value: "all", label: "Все" },
+  { value: 30, label: t("30 д") },
+  { value: 90, label: t("3 мес") },
+  { value: 180, label: t("6 мес") },
+  { value: "all", label: t("Все") },
 ];
 
 function activityRangeDays(range: ActivityRange, daily: AccountDailyUsage[]): number {
@@ -120,13 +121,13 @@ function activityRangeDays(range: ActivityRange, daily: AccountDailyUsage[]): nu
 function activityRangeLabel(range: ActivityRange): string {
   switch (range) {
     case 30:
-      return "Последние 30 дней";
+      return t("Последние 30 дней");
     case 90:
-      return "Последние 3 месяца";
+      return t("Последние 3 месяца");
     case 180:
-      return "Последние 6 месяцев";
+      return t("Последние 6 месяцев");
     case "all":
-      return "Все доступные данные";
+      return t("Все доступные данные");
   }
 }
 
@@ -170,7 +171,7 @@ function TokenActivity({ daily }: { daily: AccountDailyUsage[] }) {
   if (bars.length === 0 || !bars.some((day) => day.tokens > 0)) {
     return (
       <div className="flex h-14 items-center justify-center rounded-lg border border-dashed border-gray-200 text-[11px] text-gray-400 dark:border-gray-800 dark:text-gray-500">
-        Ежедневная активность недоступна
+        {t("Ежедневная активность недоступна")}
       </div>
     );
   }
@@ -178,7 +179,7 @@ function TokenActivity({ daily }: { daily: AccountDailyUsage[] }) {
   return (
     <div className="rounded-lg border border-gray-200 bg-white px-3 pb-3 pt-2 dark:border-gray-800 dark:bg-gray-950/40">
       <div className="mb-2 flex items-center justify-between text-[11px]">
-        <span className="font-medium text-gray-600 dark:text-gray-300">Активность по токенам</span>
+        <span className="font-medium text-gray-600 dark:text-gray-300">{t("Активность по токенам")}</span>
         <div className="flex items-center gap-2">
           <span className="text-gray-400 dark:text-gray-500">{activityRangeLabel(range)}</span>
           <select
@@ -188,7 +189,7 @@ function TokenActivity({ daily }: { daily: AccountDailyUsage[] }) {
               setRange(value === "all" ? "all" : (Number(value) as ActivityRange));
             }}
             className="h-6 rounded-md border border-gray-200 bg-gray-50 px-1.5 text-[11px] text-gray-600 outline-none dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300"
-            aria-label="Период активности по токенам"
+            aria-label={t("Период активности по токенам")}
           >
             {ACTIVITY_RANGE_OPTIONS.map((option) => (
               <option key={option.label} value={option.value}>
@@ -259,7 +260,7 @@ function DetailPanel({
       className="rounded-lg border border-gray-200 bg-gray-50 transition-colors dark:border-gray-800 dark:bg-gray-950/50"
     >
       <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 py-2 text-[12px] font-semibold text-gray-700 transition-colors hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-900">
-        Подробнее об использовании
+        {t("Подробнее об использовании")}
         <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-gray-500 transition-colors dark:bg-gray-900 dark:text-gray-400">
           <svg
             className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
@@ -277,33 +278,33 @@ function DetailPanel({
       </summary>
       <div className="grid gap-3 border-t border-gray-200 p-3 dark:border-gray-800 sm:grid-cols-2">
         <div className="grid grid-cols-3 gap-2 sm:col-span-2">
-          <StatTile label="Последние 30 дней" value={formatTokens(thirtyDayTokens)} sub="по отчёту" />
-          <StatTile label="Самая длинная задача" value={formatDuration(summary.longest_task_seconds)} />
-          <StatTile label="Самая длинная серия" value={`${formatNumber(summary.longest_streak_days)} дн.`} />
+          <StatTile label={t("Последние 30 дней")} value={formatTokens(thirtyDayTokens)} sub={t("по отчёту")} />
+          <StatTile label={t("Самая длинная задача")} value={formatDuration(summary.longest_task_seconds)} />
+          <StatTile label={t("Самая длинная серия")} value={t("{count} дн.", { count: formatNumber(summary.longest_streak_days) })} />
         </div>
 
         {hasActivity && (
           <div className="space-y-1.5">
             <div className="mb-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-              Сведения об активности
+              {t("Сведения об активности")}
             </div>
             <div className="flex justify-between gap-2 text-[11px]">
-              <span className="text-gray-500 dark:text-gray-400">Быстрый режим</span>
+              <span className="text-gray-500 dark:text-gray-400">{t("Быстрый режим")}</span>
               <span className="text-gray-800 dark:text-gray-100">{formatPercent(activity.fast_mode_percent)}</span>
             </div>
             <div className="flex justify-between gap-2 text-[11px]">
-              <span className="text-gray-500 dark:text-gray-400">Рассуждение</span>
+              <span className="text-gray-500 dark:text-gray-400">{t("Рассуждение")}</span>
               <span className="text-gray-800 dark:text-gray-100">
                 {activity.reasoning_effort ?? "--"}
                 {activity.reasoning_effort_percent !== null && ` · ${formatPercent(activity.reasoning_effort_percent)}`}
               </span>
             </div>
             <div className="flex justify-between gap-2 text-[11px]">
-              <span className="text-gray-500 dark:text-gray-400">Изученные навыки</span>
+              <span className="text-gray-500 dark:text-gray-400">{t("Изученные навыки")}</span>
               <span className="text-gray-800 dark:text-gray-100">{formatNumber(activity.skills_explored)}</span>
             </div>
             <div className="flex justify-between gap-2 text-[11px]">
-              <span className="text-gray-500 dark:text-gray-400">Всего диалогов</span>
+              <span className="text-gray-500 dark:text-gray-400">{t("Всего диалогов")}</span>
               <span className="text-gray-800 dark:text-gray-100">{formatNumber(activity.total_threads)}</span>
             </div>
           </div>
@@ -312,7 +313,7 @@ function DetailPanel({
         {topInvocations.length > 0 && (
           <div className="space-y-1.5">
             <div className="mb-1 text-[11px] font-semibold text-gray-600 dark:text-gray-300">
-              Самые используемые плагины
+              {t("Самые используемые плагины")}
             </div>
             {topInvocations.slice(0, 5).map((invocation) => (
               <InvocationRow
@@ -335,7 +336,7 @@ function InvocationRow({ invocation }: { invocation: AccountTopInvocation }) {
         {prefix}{invocation.display_name}
       </span>
       <span className="shrink-0 text-gray-500 dark:text-gray-400">
-        {formatNumber(invocation.usage_count)} запусков
+        {t("{count} запусков", { count: formatNumber(invocation.usage_count) })}
       </span>
     </div>
   );
@@ -348,6 +349,7 @@ export function AccountUsageStats({
   usage,
   usageLoading = false,
 }: AccountUsageStatsProps) {
+  useLang();
   const [stats, setStats] = useState<AccountUsageStatsInfo | null>(null);
   const [loading, setLoading] = useState(false);
   const requestSeq = useRef(0);
@@ -360,7 +362,7 @@ export function AccountUsageStats({
 
     if (!enabled) {
       if (background) return;
-      const next = emptyStats(accountId, "Статистика использования доступна только для аккаунтов ChatGPT.");
+      const next = emptyStats(accountId, t("Статистика использования доступна только для аккаунтов ChatGPT."));
       setStats(next);
       setLoading(false);
       return;
@@ -417,14 +419,14 @@ export function AccountUsageStats({
       <div>
         <div className="mb-3 flex items-center justify-between gap-3">
           <p className="truncate text-[11px] text-gray-500 dark:text-gray-400">
-            {currentStats?.stats_as_of ? `Статистика на ${currentStats.stats_as_of}` : currentStats?.source ?? "Сервер ChatGPT"}
-            {generatedAt && ` · обновлено ${generatedAt}`}
+            {currentStats?.stats_as_of ? t("Статистика на {date}", { date: currentStats.stats_as_of }) : currentStats?.source ?? t("Сервер ChatGPT")}
+            {generatedAt && ` · ${t("обновлено {time}", { time: generatedAt })}`}
           </p>
           <button
             onClick={() => void loadStats()}
             disabled={loading || !enabled}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600 transition-colors hover:bg-gray-200 disabled:opacity-50 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-            title="Обновить статистику использования"
+            title={t("Обновить статистику использования")}
           >
             <span className={loading ? "inline-block animate-spin" : ""}>↻</span>
           </button>
@@ -439,11 +441,11 @@ export function AccountUsageStats({
         ) : currentStats?.available ? (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-              <StatTile label="За всё время" value={formatTokens(currentStats.summary.lifetime_tokens)} sub="токенов" />
-              <StatTile label="Сегодня" value={formatTokens(todayTokens)} sub="по отчёту" />
-              <StatTile label="Последние 7 дней" value={formatTokens(sevenDayTokens)} sub="по отчёту" />
-              <StatTile label="Текущая серия" value={`${formatNumber(currentStats.summary.current_streak_days)} дн.`} />
-              <StatTile label="Пиковый день" value={formatTokens(currentStats.summary.peak_daily_tokens)} sub="токенов" />
+              <StatTile label={t("За всё время")} value={formatTokens(currentStats.summary.lifetime_tokens)} sub={t("токенов")} />
+              <StatTile label={t("Сегодня")} value={formatTokens(todayTokens)} sub={t("по отчёту")} />
+              <StatTile label={t("Последние 7 дней")} value={formatTokens(sevenDayTokens)} sub={t("по отчёту")} />
+              <StatTile label={t("Текущая серия")} value={t("{count} дн.", { count: formatNumber(currentStats.summary.current_streak_days) })} />
+              <StatTile label={t("Пиковый день")} value={formatTokens(currentStats.summary.peak_daily_tokens)} sub={t("токенов")} />
             </div>
 
             <TokenActivity daily={currentStats.daily} />
@@ -457,7 +459,7 @@ export function AccountUsageStats({
           </div>
         ) : (
           <div className="rounded-lg border border-dashed border-gray-200 px-3 py-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
-            {currentStats?.error ?? "Статистика использования недоступна."}
+            {currentStats?.error ?? t("Статистика использования недоступна.")}
           </div>
         )}
       </div>

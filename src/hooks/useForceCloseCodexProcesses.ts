@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import type { CodexProcessInfo } from "../types";
 import { invokeBackend } from "../lib/platform";
+import { t } from "../lib/i18n";
 
 interface KillCodexProcessesResult {
   targeted_count: number;
@@ -42,21 +43,27 @@ export function useForceCloseCodexProcesses({
       const closedCount = Math.max(0, processCount - remainingCount);
 
       if (!latestProcessInfo) {
-        showToast("Не удалось подтвердить закрытие Codex. Переключение аккаунта и повторное открытие пропущены.", true);
+        showToast(t("Не удалось подтвердить закрытие Codex. Переключение аккаунта и повторное открытие пропущены."), true);
       } else if (result.targeted_count === 0) {
-        showToast("Запущенные процессы Codex не найдены.");
+        showToast(t("Запущенные процессы Codex не найдены."));
       } else if (remainingCount === 0) {
         showToast(
-          `${forceClose ? "Принудительно закрыто" : "Закрыто"} процессов Codex: ${processCount}.`
+          forceClose
+            ? t("Принудительно закрыто процессов Codex: {count}.", { count: processCount })
+            : t("Закрыто процессов Codex: {count}.", { count: processCount })
         );
       } else if (closedCount > 0) {
         showToast(
-          `${forceClose ? "Принудительно закрыто" : "Закрыто"} ${closedCount}/${processCount} процессов Codex. Ещё запущено: ${remainingCount}.`,
+          forceClose
+            ? t("Принудительно закрыто {closed}/{total} процессов Codex. Ещё запущено: {remaining}.", { closed: closedCount, total: processCount, remaining: remainingCount })
+            : t("Закрыто {closed}/{total} процессов Codex. Ещё запущено: {remaining}.", { closed: closedCount, total: processCount, remaining: remainingCount }),
           true
         );
       } else {
         showToast(
-          `Не удалось ${forceClose ? "принудительно закрыть" : "закрыть"} процессы Codex: ${remainingCount}.`,
+          forceClose
+            ? t("Не удалось принудительно закрыть процессы Codex: {count}.", { count: remainingCount })
+            : t("Не удалось закрыть процессы Codex: {count}.", { count: remainingCount }),
           true
         );
       }
@@ -65,7 +72,7 @@ export function useForceCloseCodexProcesses({
     } catch (err) {
       console.error("Failed to close Codex processes:", err);
       if (requireAllDesktops) throw err;
-      showToast(`Не удалось закрыть Codex: ${formatError(err)}`, true);
+      showToast(t("Не удалось закрыть Codex: {error}", { error: formatError(err) }), true);
       return null;
     } finally {
       setConfirmOpen(false);

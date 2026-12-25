@@ -14,9 +14,11 @@ use crate::commands::{
     complete_login_queued, delete_account, export_accounts_full_encrypted_bytes,
     export_accounts_slim_text, fetch_usage, get_account_usage_stats, get_active_account_info,
     get_masked_account_ids, import_accounts_full_encrypted_bytes, import_accounts_slim_text,
-    kill_codex_processes, list_accounts, list_codex_chats, refresh_account_metadata,
+    kill_codex_processes, list_accounts, list_codex_chats, list_grok_bot_accounts,
+    open_grok_bot_app, refresh_account_metadata,
     refresh_all_accounts_usage,
-    rename_account, set_masked_account_ids, start_login, switch_account, warmup_account,
+    rename_account, set_masked_account_ids, start_login, switch_account, switch_grok_bot_account,
+    warmup_account,
     warmup_all_accounts,
 };
 
@@ -168,6 +170,12 @@ async fn invoke_web_command(command: &str, payload: Value) -> Result<Value, Stri
     match command {
         "list_accounts" => to_json(list_accounts().await?),
         "list_codex_chats" => to_json(list_codex_chats()?),
+        "list_grok_bot_accounts" => to_json(list_grok_bot_accounts().await?),
+        "switch_grok_bot_account" => {
+            let args: AccountIdArgs = parse_args(payload)?;
+            to_json(switch_grok_bot_account(args.account_id).await?)
+        }
+        "open_grok_bot_app" => to_json(open_grok_bot_app().await?),
         "transfer_codex_chat" => {
             let args: ChatTransferArgs = parse_args(payload)?;
             to_json(crate::commands::transfer_codex_chat(

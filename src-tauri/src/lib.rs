@@ -6,6 +6,7 @@ pub mod app_menu;
 pub mod auth;
 pub mod auto_warmup;
 pub mod commands;
+pub mod grok_bot;
 #[cfg(desktop)]
 pub mod tray;
 pub mod types;
@@ -80,6 +81,9 @@ pub fn run() {
             delete_account,
             commands::list_codex_chats,
             commands::transfer_codex_chat,
+            commands::list_grok_bot_accounts,
+            commands::switch_grok_bot_account,
+            commands::open_grok_bot_app,
             rename_account,
             export_accounts_slim_text,
             import_accounts_slim_text,
